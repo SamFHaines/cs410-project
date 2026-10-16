@@ -1,0 +1,1 @@
+SciFact data was sourced from https://scifact.s3-us-west-2.amazonaws.com/release/latest/data.tar.gz on Oct 14, 2026 and copied directly into data/raw/scifact.
