@@ -2,3 +2,7 @@ __pycache__
 .venv_*/*
 */*.egg-info/*
 .DS_Store
+.venv/
+.pytest_cache/
+.cache/
+*.egg-info/
