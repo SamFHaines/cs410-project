@@ -59,7 +59,7 @@ def _main_prepare(raw_dir: Path, output_dir: Path, **kwargs) -> None:
 
 
 def _main_index_bm25(collection_file: Path, index_dir: Path, **kwargs) -> None:
-    from .indexing import build_index
+    from .lucene_indexing import build_index
 
     print(f"Index ready: {build_index(collection_file, index_dir)}")
 

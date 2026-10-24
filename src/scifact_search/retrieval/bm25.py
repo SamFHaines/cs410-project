@@ -3,7 +3,7 @@ from pathlib import Path
 from pyserini.search.lucene import LuceneSearcher
 
 from .base import Retriever
-from ..indexing import INDEX_MANIFEST
+from ..lucene_indexing import INDEX_MANIFEST
 from ..models import Abstract, SearchHit
 
 
