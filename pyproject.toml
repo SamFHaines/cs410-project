@@ -11,6 +11,7 @@ dependencies = ["sentence-transformers"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+bm25 = ["pyserini==2.4.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
