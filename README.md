@@ -62,6 +62,79 @@ IDs are strings, and sentence indices are zero-based. `dataset.abstracts` maps a
 
 Retrievers implement `Retriever.search(query, top_k=10)`, returning ranked `SearchHit` objects.
 
+## Hybrid retrieval
+
+`HybridRetriever` combines results from a lexical retriever and a dense retriever using reciprocal rank fusion (RRF) or convex combination (CC). Both input retrievers must implement `search(query, top_k=10)` and return ranked `SearchHit` objects using the same document IDs.
+
+```python
+from scifact_search.retrieval.hybrid import HybridRetriever
+
+# lexical and dense are already initialized retrievers.
+rrf = HybridRetriever(
+    lexical,
+    dense,
+    method="rrf",
+    candidate_k=100,
+    rrf_k=60.0,
+)
+
+cc = HybridRetriever(
+    lexical,
+    dense,
+    method="cc",
+    candidate_k=100,
+    cc_alpha=0.5,
+)
+
+query = "Vitamin D reduces inflammation."
+rrf_hits = rrf.search(query, top_k=10)
+cc_hits = cc.search(query, top_k=10)
+
+for hit in rrf_hits:
+    print(hit.abstract.doc_id, hit.score, hit.abstract.title)
+```
+
+The hybrid retriever requests `max(candidate_k, top_k)` results from each input retriever, combines documents with matching IDs, and returns up to `top_k` results. `SearchHit.score` contains the fused score. Results are sorted by descending score, with ties broken by descending document ID as a string.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `method` | `"rrf"` | Fusion method: `"rrf"` or `"cc"` |
+| `candidate_k` | `100` | Minimum retrieval depth requested from each input retriever |
+| `rrf_k` | `60.0` | Positive rank constant used by RRF |
+| `cc_alpha` | `0.5` | Dense-score weight used by CC; the lexical weight is `1 - cc_alpha` |
+
+`candidate_k` and `top_k` must be positive integers. `rrf_k` must be finite and positive, and `cc_alpha` must be finite and between 0 and 1, inclusive. Blank queries return an empty list. The caller remains responsible for initializing and closing the input retrievers.
+
+### Reciprocal rank fusion
+
+RRF uses each document's position in the input result lists, ignoring the original retrieval scores. Ranks start at 1. Each retriever that returns a document contributes:
+
+```text
+1 / (rrf_k + rank)
+```
+
+The final score is the sum of these contributions. A document returned by only one retriever receives only that retriever's contribution.
+
+### Convex combination
+
+CC first applies min–max normalization separately to each retriever's scores for the current query:
+
+```text
+normalized_score = (score - min_score) / (max_score - min_score)
+```
+
+It then combines the normalized scores:
+
+```text
+cc_score = (1 - cc_alpha) * lexical_score_normalized + cc_alpha * dense_score_normalized
+```
+
+A document absent from a retriever's results receives zero contribution from that retriever. An empty result list contributes nothing. If all scores in a list are equal, including a list with only one result, its normalized scores are set to zero.
+
+Normalization uses only the retrieved candidates, so changing `candidate_k` can change both the candidate set and the normalized scores. A missing result is treated as zero for fusion; this does not establish that the document's underlying similarity is zero.
+
+At `cc_alpha=0` or `cc_alpha=1`, documents from the zero-weight retriever remain candidates and may appear in zero-score ties. Use the standalone retrievers when evaluating lexical-only or dense-only baselines.
+
 ## Evaluation conventions
 
 SUPPORT and CONTRADICT documents both receive relevance `1`. For each claim, an abstract receives one relevance judgment, regardless of how many evidence sentence sets it contains. (We can change this if we want.)
