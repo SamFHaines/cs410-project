@@ -1,5 +1,20 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
+from typing import Protocol
+
+import numpy as np
+
+
+DEVICES = ("cpu", "mps", "cuda")
+
+
+class Encoder(Protocol):
+    def encode(self, sentences: list[str], *, prompt: str, batch_size: int,
+               normalize_embeddings: bool, convert_to_numpy: bool,
+               show_progress_bar: bool) -> np.ndarray:
+        ...
+
 
 @dataclass(frozen=True, slots=True)
 class EncoderConfig:
@@ -56,3 +71,56 @@ def get_encoder_config(name: str) -> EncoderConfig:
     except KeyError:
         available_options = ", ".join(sorted(ENCODER_CONFIGS))
         raise ValueError(f"Unknown encoder {name!r}. Valid options: {available_options}") from None
+
+
+def select_device(preferred: str | None = None) -> str:
+    import torch
+
+    available = {
+        "cpu": True,
+        "mps": torch.backends.mps.is_available(),
+        "cuda": torch.cuda.is_available(),
+    }
+    if preferred is not None:
+        if preferred not in available:
+            raise ValueError(f"Unknown device {preferred!r}. Valid options: {', '.join(DEVICES)}")
+        if not available[preferred]:
+            raise ValueError(f"Device {preferred!r} is not available on this machine.")
+        return preferred
+    for device in ("cuda", "mps"):
+        if available[device]:
+            return device
+    return "cpu"
+
+
+def load_encoder(config: EncoderConfig, device: str | None = None) -> Encoder:
+    device = select_device(device)
+    from sentence_transformers import SentenceTransformer
+
+    model = SentenceTransformer(config.model_id, device=device)
+    model.max_seq_length = config.max_seq_length
+    if model.get_embedding_dimension() != config.dimension:
+        raise ValueError(
+            f"{config.model_id} produces {model.get_embedding_dimension()}-dimensional "
+            f"embeddings, but its config says {config.dimension}."
+        )
+    return model
+
+
+def encode_texts(model: Encoder, texts: Sequence[str], *, prefix: str, normalize: bool,
+                 batch_size: int = 32, show_progress: bool = False) -> np.ndarray:
+    # An explicit prompt (even "") stops sentence-transformers applying a model's default prompt.
+    embeddings = model.encode(
+        list(texts),
+        prompt=prefix,
+        batch_size=batch_size,
+        normalize_embeddings=normalize,
+        convert_to_numpy=True,
+        show_progress_bar=show_progress,
+    )
+    embeddings = np.ascontiguousarray(embeddings, dtype=np.float32)
+    if embeddings.ndim != 2 or embeddings.shape[0] != len(texts):
+        raise ValueError(
+            f"Encoder returned shape {embeddings.shape} for {len(texts)} texts."
+        )
+    return embeddings
