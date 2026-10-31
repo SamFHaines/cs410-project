@@ -62,6 +62,37 @@ IDs are strings, and sentence indices are zero-based. `dataset.abstracts` maps a
 
 Retrievers implement `Retriever.search(query, top_k=10)`, returning ranked `SearchHit` objects.
 
+## Dense retrieval
+
+Run `prepare` first. Model names are the keys of `ENCODER_CONFIGS` in `retrieval/encoders.py`: `minilm`, `bge-small`, `bge-base`, `e5-base`, `pubmedbert`.
+
+```bash
+python3 -m scifact_search.cli index-dense --model bge-base            # embed the corpus (once per model)
+python3 -m scifact_search.cli search-dense --model bge-base --query "..."
+python3 -m scifact_search.cli run-dense --model bge-base --split dev  # writes runs/dense-bge-base-dev.trec
+```
+
+- **Index:** `indexes/dense/<model>/` holds `embeddings.npy`, `doc_ids.json` (row to doc ID) and `dense-index.json`. The index is rebuilt automatically when the model settings (model ID, max length, prefixes, normalization) or the document text change. `--force` rebuilds it unconditionally.
+- **Text:** documents are the `contents` field of the prepared corpus, the same text BM25 indexes. Query and document prefixes come from the model's config and are always passed explicitly.
+- **Scores:** a dot product, which is cosine similarity for every model except `pubmedbert` (trained for raw dot product). Ties are broken by doc ID descending, the same as `trec_eval`.
+- **Run files:** TREC format (`qid Q0 docid rank score tag`), top 100 per claim by default, for every claim in the split. `<run>.trec.json` records the model settings, device and library versions. `runs/` is not committed.
+- **Reproducibility:** the device is chosen automatically (CUDA, then Apple Silicon, then CPU). Different devices give slightly different scores, so for numbers we report, build the index with `index-dense --model <m> --device cpu --force` and pass `--device cpu` to `run-dense`. The device is recorded but is not part of the fingerprint, so changing it alone does not trigger a rebuild. Model weights are not pinned to a Hugging Face revision either; if a model is updated upstream, rebuild with `--force`.
+
+From Python, for example in the hybrid method:
+
+```python
+from scifact_search.dataset import SciFactDataset
+from scifact_search.retrieval.dense import open_dense_retriever
+
+dataset = SciFactDataset()
+with open_dense_retriever("data/prepared/scifact/collection/corpus.jsonl", "indexes/dense",
+                          dataset.abstracts, "bge-base") as retriever:
+    hits = retriever.batch_search(["claim one", "claim two"], top_k=100)
+    scores = retriever.score_documents("claim one", ["4983", "13734012"])
+```
+
+Tests: `python3 -m pytest` runs the fast suite; `python3 -m pytest -m slow` runs the real-model test.
+
 ## Hybrid retrieval
 
 `HybridRetriever` combines results from a lexical retriever and a dense retriever using reciprocal rank fusion (RRF) or convex combination (CC). Both input retrievers must implement `search(query, top_k=10)` and return ranked `SearchHit` objects using the same document IDs.
