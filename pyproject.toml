@@ -7,7 +7,7 @@ name = "scifact-search"
 version = "0.1.0"
 description = "CS410 scientific claim evidence retrieval project"
 requires-python = ">=3.11"
-dependencies = ["sentence-transformers"]
+dependencies = ["numpy", "sentence-transformers>=6.1"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
@@ -18,3 +18,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: downloads and runs a real embedding model (run with -m slow)"]
+addopts = "-m 'not slow'"

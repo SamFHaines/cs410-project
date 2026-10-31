@@ -34,6 +34,45 @@ def _parse_args(argv=None) -> dict[str, Any]:
     qld_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
     qld_parser.add_argument("--mu", type=float, default=1000.0)
 
+    from .retrieval.encoders import DEVICES, ENCODER_CONFIGS
+
+    def positive_int(value: str) -> int:
+        from argparse import ArgumentTypeError
+        try:
+            number = int(value)
+        except ValueError:
+            raise ArgumentTypeError(f"expected a positive integer, got {value!r}") from None
+        if number < 1:
+            raise ArgumentTypeError(f"expected a positive integer, got {value!r}")
+        return number
+
+    def add_dense_arguments(dense_parser):
+        dense_parser.add_argument("--model", dest="model_name", required=True,
+                                  choices=sorted(ENCODER_CONFIGS))
+        dense_parser.add_argument("--collection-file", type=Path,
+                                  default=Path("data/prepared/scifact/collection/corpus.jsonl"))
+        dense_parser.add_argument("--index-root", type=Path, default=Path("indexes/dense"))
+        dense_parser.add_argument("--batch-size", type=positive_int, default=32)
+        dense_parser.add_argument("--device", choices=DEVICES, default=None)
+
+    index_dense_parser = action_parser.add_parser("index-dense")
+    add_dense_arguments(index_dense_parser)
+    index_dense_parser.add_argument("--force", action="store_true")
+
+    search_dense_parser = action_parser.add_parser("search-dense")
+    add_dense_arguments(search_dense_parser)
+    search_dense_parser.add_argument("--query", required=True)
+    search_dense_parser.add_argument("--top-k", type=positive_int, default=10)
+    search_dense_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+
+    run_dense_parser = action_parser.add_parser("run-dense")
+    add_dense_arguments(run_dense_parser)
+    run_dense_parser.add_argument("--split", required=True, choices=("train", "dev", "test"))
+    run_dense_parser.add_argument("--top-k", type=positive_int, default=100)
+    run_dense_parser.add_argument("--output", type=Path, default=None,
+                                  help="Default: runs/dense-<model>-<split>.trec")
+    run_dense_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+
     args = parser.parse_args(argv)
     return vars(args)
 
@@ -80,7 +119,7 @@ def _main_search_bm25(raw_dir: Path, index_dir: Path, query: str, top_k: int,
     with BM25Retriever(index_dir, dataset.abstracts, k1=k1, b=b) as retriever:
         hits = retriever.search(query, top_k=top_k)
 
-    _print_search_results(query, hits)
+    _print_hits(query, hits)
 
 
 def _main_search_qld(raw_dir: Path, index_dir: Path, query: str, top_k: int,
@@ -92,10 +131,10 @@ def _main_search_qld(raw_dir: Path, index_dir: Path, query: str, top_k: int,
     with QLDRetriever(index_dir, dataset.abstracts, mu=mu) as retriever:
         hits = retriever.search(query, top_k=top_k)
 
-    _print_search_results(query, hits)
+    _print_hits(query, hits)
 
 
-def _print_search_results(query, hits) -> None:
+def _print_hits(query: str, hits) -> None:
     import json
 
     print(json.dumps({
@@ -108,11 +147,78 @@ def _print_search_results(query, hits) -> None:
     }, ensure_ascii=False, indent=2))
 
 
+def _main_index_dense(model_name: str, collection_file: Path, index_root: Path,
+                      batch_size: int, device: str | None, force: bool, **kwargs) -> None:
+    from .dense_indexing import build_dense_index
+    from .retrieval.encoders import get_encoder_config
+
+    config = get_encoder_config(model_name)
+    index_dir, rebuilt = build_dense_index(
+        collection_file, index_root / config.name, config,
+        device=device, batch_size=batch_size, force=force, show_progress=True,
+    )
+    print(f"{'Index built' if rebuilt else 'Index already up to date'}: {index_dir}")
+
+
+def _main_search_dense(model_name: str, query: str, top_k: int, raw_dir: Path,
+                       collection_file: Path, index_root: Path, batch_size: int,
+                       device: str | None, **kwargs) -> None:
+    from .dataset import SciFactDataset
+    from .retrieval.dense import open_dense_retriever
+
+    dataset = SciFactDataset(raw_dir)
+    with open_dense_retriever(collection_file, index_root, dataset.abstracts, model_name,
+                              device=device, batch_size=batch_size,
+                              show_progress=True) as retriever:
+        hits = retriever.search(query, top_k=top_k)
+
+    _print_hits(query, hits)
+
+
+def _main_run_dense(model_name: str, split: str, top_k: int, output: Path | None,
+                    raw_dir: Path, collection_file: Path, index_root: Path, batch_size: int,
+                    device: str | None, **kwargs) -> None:
+    from datetime import datetime, timezone
+    from .dataset import SciFactDataset
+    from .dense_indexing import library_versions
+    from .retrieval.dense import open_dense_retriever
+    from .runs import write_trec_run
+
+    run_tag = f"dense-{model_name}"
+    output = output or Path("runs") / f"{run_tag}-{split}.trec"
+    dataset = SciFactDataset(raw_dir)
+    queries = list(dataset.iter_queries(split))
+
+    with open_dense_retriever(collection_file, index_root, dataset.abstracts, model_name,
+                              device=device, batch_size=batch_size,
+                              show_progress=True) as retriever:
+        hits = retriever.batch_search([q.text for q in queries], top_k=top_k,
+                                      batch_size=batch_size)
+        metadata = {
+            "run_tag": run_tag,
+            "split": split,
+            "top_k": top_k,
+            "num_queries": len(queries),
+            "query_device": retriever.device,
+            "query_batch_size": batch_size,
+            "versions": library_versions(),
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "index": retriever.manifest,
+        }
+
+    lines = write_trec_run({q.query_id: h for q, h in zip(queries, hits)}, output,
+                           run_tag=run_tag, metadata=metadata)
+    print(f"Wrote {lines} results for {len(queries)} {split} claims to {output}")
+
+
 ACTION_FUNCTIONS = MappingProxyType({
     "prepare": _main_prepare,
     "index-bm25": _main_index_bm25,
     "search-bm25": _main_search_bm25,
     "search-qld": _main_search_qld,
+    "index-dense": _main_index_dense,
+    "search-dense": _main_search_dense,
+    "run-dense": _main_run_dense,
 })
 
 

@@ -62,6 +62,110 @@ IDs are strings, and sentence indices are zero-based. `dataset.abstracts` maps a
 
 Retrievers implement `Retriever.search(query, top_k=10)`, returning ranked `SearchHit` objects.
 
+## Dense retrieval
+
+Run `prepare` first. Model names are the keys of `ENCODER_CONFIGS` in `retrieval/encoders.py`: `minilm`, `bge-small`, `bge-base`, `e5-base`, `pubmedbert`.
+
+```bash
+python3 -m scifact_search.cli index-dense --model bge-base            # embed the corpus (once per model)
+python3 -m scifact_search.cli search-dense --model bge-base --query "..."
+python3 -m scifact_search.cli run-dense --model bge-base --split dev  # writes runs/dense-bge-base-dev.trec
+```
+
+- **Index:** `indexes/dense/<model>/` holds `embeddings.npy`, `doc_ids.json` (row to doc ID) and `dense-index.json`. The index is rebuilt automatically when the model settings (model ID, max length, prefixes, normalization) or the document text change. `--force` rebuilds it unconditionally.
+- **Text:** documents are the `contents` field of the prepared corpus, the same text BM25 indexes. Query and document prefixes come from the model's config and are always passed explicitly.
+- **Scores:** a dot product, which is cosine similarity for every model except `pubmedbert` (trained for raw dot product). Ties are broken by doc ID descending, the same as `trec_eval`.
+- **Run files:** TREC format (`qid Q0 docid rank score tag`), top 100 per claim by default, for every claim in the split. `<run>.trec.json` records the model settings, device and library versions. `runs/` is not committed.
+- **Reproducibility:** the device is chosen automatically (CUDA, then Apple Silicon, then CPU). Different devices give slightly different scores, so for numbers we report, build the index with `index-dense --model <m> --device cpu --force` and pass `--device cpu` to `run-dense`. The device is recorded but is not part of the fingerprint, so changing it alone does not trigger a rebuild. Model weights are not pinned to a Hugging Face revision either; if a model is updated upstream, rebuild with `--force`.
+
+From Python, for example in the hybrid method:
+
+```python
+from scifact_search.dataset import SciFactDataset
+from scifact_search.retrieval.dense import open_dense_retriever
+
+dataset = SciFactDataset()
+with open_dense_retriever("data/prepared/scifact/collection/corpus.jsonl", "indexes/dense",
+                          dataset.abstracts, "bge-base") as retriever:
+    hits = retriever.batch_search(["claim one", "claim two"], top_k=100)
+    scores = retriever.score_documents("claim one", ["4983", "13734012"])
+```
+
+Tests: `python3 -m pytest` runs the fast suite; `python3 -m pytest -m slow` runs the real-model test.
+
+## Hybrid retrieval
+
+`HybridRetriever` combines results from a lexical retriever and a dense retriever using reciprocal rank fusion (RRF) or convex combination (CC). Both input retrievers must implement `search(query, top_k=10)` and return ranked `SearchHit` objects using the same document IDs.
+
+```python
+from scifact_search.retrieval.hybrid import HybridRetriever
+
+# lexical and dense are already initialized retrievers.
+rrf = HybridRetriever(
+    lexical,
+    dense,
+    method="rrf",
+    candidate_k=100,
+    rrf_k=60.0,
+)
+
+cc = HybridRetriever(
+    lexical,
+    dense,
+    method="cc",
+    candidate_k=100,
+    cc_alpha=0.5,
+)
+
+query = "Vitamin D reduces inflammation."
+rrf_hits = rrf.search(query, top_k=10)
+cc_hits = cc.search(query, top_k=10)
+
+for hit in rrf_hits:
+    print(hit.abstract.doc_id, hit.score, hit.abstract.title)
+```
+
+The hybrid retriever requests `max(candidate_k, top_k)` results from each input retriever, combines documents with matching IDs, and returns up to `top_k` results. `SearchHit.score` contains the fused score. Results are sorted by descending score, with ties broken by descending document ID as a string.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `method` | `"rrf"` | Fusion method: `"rrf"` or `"cc"` |
+| `candidate_k` | `100` | Minimum retrieval depth requested from each input retriever |
+| `rrf_k` | `60.0` | Positive rank constant used by RRF |
+| `cc_alpha` | `0.5` | Dense-score weight used by CC; the lexical weight is `1 - cc_alpha` |
+
+`candidate_k` and `top_k` must be positive integers. `rrf_k` must be finite and positive, and `cc_alpha` must be finite and between 0 and 1, inclusive. Blank queries return an empty list. The caller remains responsible for initializing and closing the input retrievers.
+
+### Reciprocal rank fusion
+
+RRF uses each document's position in the input result lists, ignoring the original retrieval scores. Ranks start at 1. Each retriever that returns a document contributes:
+
+```text
+1 / (rrf_k + rank)
+```
+
+The final score is the sum of these contributions. A document returned by only one retriever receives only that retriever's contribution.
+
+### Convex combination
+
+CC first applies min–max normalization separately to each retriever's scores for the current query:
+
+```text
+normalized_score = (score - min_score) / (max_score - min_score)
+```
+
+It then combines the normalized scores:
+
+```text
+cc_score = (1 - cc_alpha) * lexical_score_normalized + cc_alpha * dense_score_normalized
+```
+
+A document absent from a retriever's results receives zero contribution from that retriever. An empty result list contributes nothing. If all scores in a list are equal, including a list with only one result, its normalized scores are set to zero.
+
+Normalization uses only the retrieved candidates, so changing `candidate_k` can change both the candidate set and the normalized scores. A missing result is treated as zero for fusion; this does not establish that the document's underlying similarity is zero.
+
+At `cc_alpha=0` or `cc_alpha=1`, documents from the zero-weight retriever remain candidates and may appear in zero-score ties. Use the standalone retrievers when evaluating lexical-only or dense-only baselines.
+
 ## Evaluation conventions
 
 SUPPORT and CONTRADICT documents both receive relevance `1`. For each claim, an abstract receives one relevance judgment, regardless of how many evidence sentence sets it contains. (We can change this if we want.)
