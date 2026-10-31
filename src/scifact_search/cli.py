@@ -27,6 +27,13 @@ def _parse_args(argv=None) -> dict[str, Any]:
     search_parser.add_argument("--k1", type=float, default=0.9)
     search_parser.add_argument("--b", type=float, default=0.4)
 
+    qld_parser = action_parser.add_parser("search-qld")
+    qld_parser.add_argument("--query", required=True)
+    qld_parser.add_argument("--top-k", type=int, default=10)
+    qld_parser.add_argument("--index-dir", type=Path, default=Path("indexes/bm25"))
+    qld_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    qld_parser.add_argument("--mu", type=float, default=1000.0)
+
     args = parser.parse_args(argv)
     return vars(args)
 
@@ -66,14 +73,31 @@ def _main_index_bm25(collection_file: Path, index_dir: Path, **kwargs) -> None:
 
 def _main_search_bm25(raw_dir: Path, index_dir: Path, query: str, top_k: int,
                       k1: float, b: float, **kwargs) -> None:
-    import json
     from .dataset import SciFactDataset
     from .retrieval.bm25 import BM25Retriever
 
     dataset = SciFactDataset(raw_dir)
     with BM25Retriever(index_dir, dataset.abstracts, k1=k1, b=b) as retriever:
         hits = retriever.search(query, top_k=top_k)
-    
+
+    _print_search_results(query, hits)
+
+
+def _main_search_qld(raw_dir: Path, index_dir: Path, query: str, top_k: int,
+                     mu: float, **kwargs) -> None:
+    from .dataset import SciFactDataset
+    from .retrieval.qld import QLDRetriever
+
+    dataset = SciFactDataset(raw_dir)
+    with QLDRetriever(index_dir, dataset.abstracts, mu=mu) as retriever:
+        hits = retriever.search(query, top_k=top_k)
+
+    _print_search_results(query, hits)
+
+
+def _print_search_results(query, hits) -> None:
+    import json
+
     print(json.dumps({
         "query": query,
         "hits": [{"rank": rank, "doc_id": hit.abstract.doc_id,
@@ -88,6 +112,7 @@ ACTION_FUNCTIONS = MappingProxyType({
     "prepare": _main_prepare,
     "index-bm25": _main_index_bm25,
     "search-bm25": _main_search_bm25,
+    "search-qld": _main_search_qld,
 })
 
 
