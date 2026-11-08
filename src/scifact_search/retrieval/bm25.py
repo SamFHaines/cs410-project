@@ -3,7 +3,7 @@ from pathlib import Path
 from pyserini.search.lucene import LuceneSearcher
 
 from .base import Retriever
-from ..lucene_indexing import INDEX_MANIFEST
+from ..lucene_indexing import build_index, INDEX_MANIFEST
 from ..models import Abstract, SearchHit
 
 
@@ -74,3 +74,20 @@ class BM25Retriever(Retriever):
 
     def __exit__(self, *exc):
         self.close()
+
+def open_bm25_retriever(
+        collection_file: Path, 
+        index_root: Path,
+        abstracts: Mapping[str, Abstract], 
+        k1: float,
+        b: float
+    ) -> BM25Retriever:
+    """Build or refresh the index for `model_name` if needed, then open a retriever on it."""
+
+    index_dir = Path(index_root)
+    index_dir.resolve()
+
+    if not index_dir.exists():
+        build_index(collection_file, index_dir)
+
+    return BM25Retriever(index_dir, abstracts, k1=k1, b=b)
