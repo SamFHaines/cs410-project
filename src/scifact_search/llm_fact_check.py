@@ -207,28 +207,3 @@ def verify_claim(
             )
         )
     return VerifiedClaim(claim=claim, results=tuple(to_return))
-
-
-if __name__ == "__main__":
-    from os import environ
-
-    from .dataset import SciFactDataset
-
-    d = SciFactDataset()
-    openai_client = OpenAI(api_key=environ["OPENAI_API_KEY"])
-
-    test_claim = d.claims["train"]["1333"].text
-    test_abstract_support = d.abstracts["1649738"]
-    test_abstract_nei = d.abstracts["14075252"]
-
-    print("Expected response: SUPPORT")
-    print(
-        assess_abstract(
-            test_claim, test_abstract_support, openai_client, "gpt-6.1-terra"
-        )
-    )
-    print()
-    print("Expected response: NEI")
-    print(
-        assess_abstract(test_claim, test_abstract_nei, openai_client, "gpt-6.1-terra")
-    )
