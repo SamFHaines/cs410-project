@@ -12,12 +12,6 @@ from .dataset import SciFactDataset
 from .export import _render_document
 from .models import Abstract, EvidenceLabel, Split
 
-'''
-Rule-based claim-type labels for failure analysis: one row per evaluable claim (a claim with at
-least one SUPPORT/CONTRADICT abstract), keyed by claim_id so per-claim scores from any retrieval
-method can be joined on it. The rules are heuristics; see README "Claim-type labels".
-'''
-
 STOPWORDS = frozenset("""
 a an the and or but if of to in on at by for with from as into onto over under than then
 is are was were be been being am do does did doing has have had having can could may might
@@ -28,13 +22,10 @@ some more most other own same only just about after before between during throug
 
 WORD_PATTERN = re.compile(r"[^\W_]+")
 
-# Lowercase or sentence-initial capital only, so "NO" (nitric oxide) is not a negation.
 NEGATION_PATTERN = re.compile(
     r"\b(?:[Nn]ot|[Nn]o|[Nn]ever|[Nn]either|[Nn]or|[Nn]one|[Ww]ithout|[Cc]annot)\b|n't\b"
 )
 
-# A figure: a digit that starts a token and is not part of a name (APOE4, IL-6, Arp2/3, +1),
-# a chemical position (3-kinase, 3,4-biphosphate), or "type 1"; or a spelled-out quantity.
 NUMBER_PATTERN = re.compile(
     r"(?<![\w/(,.+-])(?<![Tt]ype )\d(?![\d,]*-[a-z])"
     r"|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty"
@@ -43,13 +34,8 @@ NUMBER_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Acronyms and gene/protein-style symbols: two or more capitals (DNA, mRNA, UK), a letter followed
-# by a digit (ADAR1, IL-6, p53), or Greek letters (TNF-α). A single leading capital does not
-# count, and digit-then-letter tokens (50mg, 2-fold) are units, not names.
 SYMBOL_PATTERN = re.compile(r"[A-Z][^\sA-Z]*[A-Z]|[A-Za-z]-?\d|[\u0370-\u03ff]")
 
-# Rare corpus terms catch drug, chemical and organism names (varenicline, clostridium) that have
-# no capitals or digits. Terms absent from the corpus cannot help keyword matching, so df >= 1.
 RARE_TERM_MAX_DF = 5
 RARE_TERM_MIN_LENGTH = 4
 
@@ -89,7 +75,6 @@ def content_words(text: str) -> set[str]:
 
 
 def word_overlap(claim_text: str, abstract_texts: Iterable[str]) -> float:
-    """Fraction of the claim's content words found in the best-matching abstract, 4 decimals."""
     claim_words = content_words(claim_text)
     if not claim_words:
         return 0.0
@@ -98,18 +83,6 @@ def word_overlap(claim_text: str, abstract_texts: Iterable[str]) -> float:
         default=0.0,
     )
     return round(best, 4)
-
-
-def has_negation(text: str) -> bool:
-    return NEGATION_PATTERN.search(text) is not None
-
-
-def has_number(text: str) -> bool:
-    return NUMBER_PATTERN.search(text) is not None
-
-
-def has_acronym_or_symbol(text: str) -> bool:
-    return any(SYMBOL_PATTERN.search(token) for token in text.split())
 
 
 def document_frequencies(abstracts: Iterable[Abstract]) -> Counter[str]:
@@ -124,10 +97,6 @@ def has_rare_term(text: str, df: Mapping[str, int], max_df: int = RARE_TERM_MAX_
         w.isalpha() and len(w) >= RARE_TERM_MIN_LENGTH and 1 <= df.get(w, 0) <= max_df
         for w in content_words(text)
     )
-
-
-def claim_length(text: str) -> int:
-    return len(text.split())
 
 
 def label_claims(dataset: SciFactDataset,
@@ -148,17 +117,17 @@ def label_claims(dataset: SciFactDataset,
         labels = {e.label for evidence_sets in evidence.values() for e in evidence_sets}
         if len(labels) != 1:
             raise ValueError(f"Claim {claim_id} has evidence labels {labels}; expected one.")
-        symbol = has_acronym_or_symbol(claim.text)
+        symbol = SYMBOL_PATTERN.search(claim.text) is not None
         rare = has_rare_term(claim.text, df)
         raw.append({
             "claim_id": claim_id,
             "word_overlap": word_overlap(claim.text, (_render_document(a) for a in evidence)),
-            "has_negation": has_negation(claim.text),
-            "has_number": has_number(claim.text),
+            "has_negation": NEGATION_PATTERN.search(claim.text) is not None,
+            "has_number": NUMBER_PATTERN.search(claim.text) is not None,
             "has_acronym_or_symbol": symbol,
             "has_rare_term": rare,
             "has_specialized_name": symbol or rare,
-            "claim_length": claim_length(claim.text),
+            "claim_length": len(claim.text.split()),
             "label": labels.pop(),
             "num_relevant": len(evidence),
         })
@@ -170,7 +139,6 @@ def label_claims(dataset: SciFactDataset,
         length_median=float(median(r["claim_length"] for r in raw)),
         rare_term_max_df=RARE_TERM_MAX_DF,
     )
-    # Values equal to the median fall on the low/short side for both cutoffs.
     rows = [
         ClaimTypes(
             **r,

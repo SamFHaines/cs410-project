@@ -5,10 +5,10 @@ import pytest
 
 from scifact_search import cli
 from scifact_search.claim_types import (
+    NEGATION_PATTERN,
+    NUMBER_PATTERN,
+    SYMBOL_PATTERN,
     content_words,
-    has_acronym_or_symbol,
-    has_negation,
-    has_number,
     has_rare_term,
     label_claims,
     word_overlap,
@@ -26,8 +26,8 @@ from scifact_search.dataset import SciFactDataset
     ("Notch signalling drives nodal growth.", False),
     ("Aspirin reduces fever.", False),
 ])
-def test_has_negation(text, expected):
-    assert has_negation(text) is expected
+def test_negation_pattern(text, expected):
+    assert (NEGATION_PATTERN.search(text) is not None) is expected
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -43,13 +43,12 @@ def test_has_negation(text, expected):
     ("Phosphatidylinositide 3-kinase and 3,4-biphosphate levels rise.", False),
     ("Resistance to Type 1 Diabetes increases.", False),
     ("Stabilizing +1 nucleosomes slows activation.", False),
-    # Known limitations, pinned so a regex change does not alter them silently.
     ("Carriers of BRCA 1 variants are at risk.", True),
     ("Mortality fell (10%) over the decade.", False),
     ("Aspirin reduces fever.", False),
 ])
-def test_has_number(text, expected):
-    assert has_number(text) is expected
+def test_number_pattern(text, expected):
+    assert (NUMBER_PATTERN.search(text) is not None) is expected
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -62,16 +61,16 @@ def test_has_number(text, expected):
     ("Aspirin reduces fever.", False),
     ("A 2-fold increase in 50mg doses.", False),
 ])
-def test_has_acronym_or_symbol(text, expected):
-    assert has_acronym_or_symbol(text) is expected
+def test_symbol_pattern(text, expected):
+    assert (SYMBOL_PATTERN.search(text) is not None) is expected
 
 
 def test_has_rare_term():
     df = {"varenicline": 3, "smoking": 400, "tirasemtiv": 0, "abc": 1}
     assert has_rare_term("Varenicline helps smoking cessation.", df)
     assert not has_rare_term("Smoking is harmful.", df)
-    assert not has_rare_term("Tirasemtiv works.", df)  # absent from the corpus
-    assert not has_rare_term("abc works.", df)  # shorter than 4 letters
+    assert not has_rare_term("Tirasemtiv works.", df)
+    assert not has_rare_term("abc works.", df)
     assert has_rare_term("Varenicline helps.", df, max_df=3)
     assert not has_rare_term("Varenicline helps.", df, max_df=2)
 
@@ -129,7 +128,7 @@ def test_label_claims(dataset):
     rows, cutoffs = label_claims(dataset, "dev")
     by_id = {r.claim_id: r for r in rows}
 
-    assert [r.claim_id for r in rows] == ["2", "7", "10"]  # numeric order, unjudged claim dropped
+    assert [r.claim_id for r in rows] == ["2", "7", "10"]
     assert cutoffs.num_claims == 3
 
     assert by_id["10"].word_overlap == 1.0 and not by_id["10"].low_overlap
@@ -137,10 +136,8 @@ def test_label_claims(dataset):
     assert by_id["2"].label == "CONTRADICT" and by_id["10"].label == "SUPPORT"
     assert by_id["7"].num_relevant == 2
     assert by_id["2"].word_overlap == round(5 / 7, 4)
-    # Best of the two relevant abstracts: "vitamin" matches doc 3, nothing matches doc 1.
     assert by_id["7"].word_overlap == round(1 / 6, 4)
     assert cutoffs.overlap_median == round(5 / 7, 4)
-    # A claim exactly at the median counts as low, like length at the median counts as short.
     assert [r.claim_id for r in rows if r.low_overlap] == ["2", "7"]
     assert by_id["2"].has_specialized_name and by_id["2"].has_acronym_or_symbol
 
@@ -186,7 +183,6 @@ def test_write_claim_types(tmp_path, dataset):
     sidecar = json.loads((tmp_path / "out" / "claim_types_dev.csv.json").read_text())
     assert sidecar == {"split": "dev", "num_claims": 3, "overlap_median": cutoffs.overlap_median,
                        "length_median": 8.0, "rare_term_max_df": 5}
-    # The CSV values alone reproduce the low_overlap column from the recorded median.
     assert all((float(r["word_overlap"]) <= sidecar["overlap_median"]) == (r["low_overlap"] == "True")
                for r in records)
 
