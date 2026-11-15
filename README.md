@@ -170,3 +170,35 @@ At `cc_alpha=0` or `cc_alpha=1`, documents from the zero-weight retriever remain
 
 SUPPORT and CONTRADICT documents both receive relevance `1`. For each claim, an abstract receives one relevance judgment, regardless of how many evidence sentence sets it contains. (We can change this if we want.)
 
+## Claim-type labels
+
+For failure analysis, each evaluable claim (one with at least one relevant abstract) is labelled by type, so per-claim scores from any method can be compared by claim type.
+
+```bash
+python3 -m scifact_search.cli label-claims --split dev   # writes results/claim_types_dev.csv
+```
+
+The CSV has one row per claim, sorted by numeric ID. Join it to per-claim scores on `claim_id`, and read it with `pd.read_csv(path, dtype={"claim_id": str})` so the IDs match the string query IDs used by `ir_measures`. A `.json` file next to it records the medians and the rare-term threshold. `results/` is not committed; rerun the command after changing any rule.
+
+| Column | Rule |
+|---|---|
+| `word_overlap` | Fraction of the claim's content words found in the title + abstract of its best-matching relevant abstract, rounded to 4 decimals. Content words are lowercased alphanumeric tokens (Greek letters included), minus stopwords and single letters |
+| `low_overlap` | `word_overlap` is at or below the split's median |
+| `has_negation` | Contains `not`, `no`, `never`, `neither`, `nor`, `none`, `without`, `cannot` or `n't`, in lowercase or with a leading capital (so "NO", nitric oxide, does not count) |
+| `has_number` | A figure: a token starting with a digit (`10%`, `400mg`, `1,000`, `1/2000`) or a spelled-out quantity (`six`, `ten`, `million`, `twice`, `2-fold`). Not digits inside names (`APOE4`, `IL-6`, `Arp2/3`), chemical positions (`3-kinase`) or `type 1` |
+| `has_acronym_or_symbol` | A token has two or more capitals (`DNA`, `mRNA`, `CRP`), a letter followed by a digit (`BRCA1`, `IL-6`, `p53`) or a Greek letter (`TNF-α`) |
+| `has_rare_term` | A content word of 4+ letters appears in 1 to 5 corpus abstracts. This catches drug, chemical and organism names without capitals or digits (`varenicline`, `clostridium`) |
+| `has_specialized_name` | `has_acronym_or_symbol` or `has_rare_term` |
+| `claim_length` / `length_bucket` | Word count; `short` if at or below the split's median, otherwise `long` |
+| `label` | `SUPPORT` or `CONTRADICT` from the answer key (no claim mixes both) |
+| `num_relevant` | Number of relevant abstracts |
+
+The rules are heuristics, and spot checks of dev show these known errors:
+- **Numbers:** the main remaining false positive is a name followed by a separate digit (`MEK 1/2`, `BRCA 1`, `T helper 2`, `Ptdlns(3,4)P 2`), plus "two component systems". Figures directly inside parentheses, such as `(10%)`, are not counted.
+- **Acronyms and symbols:** Roman numerals (`type II`) and country codes (`UK`) are included.
+- **Rare terms:** about a third of dev flags are ordinary but rare words or inflections (`cleave`, `strata`, `repairs`, `uninvolved`), and names that appear in no abstract at all (`tirasemtiv`) are not flagged. Because of that noise, `has_specialized_name` covers two-thirds of dev claims, so prefer the two component columns when comparing methods.
+- **Negation:** negation built into a word (`unrelated`, `incapable`) is missed.
+- **Overlap:** exact words without stemming, so "reduce" does not match "reduces".
+
+Counts on dev (188 claims) are: 98 low overlap, 17 negation, 17 numbers, 97 acronyms or symbols, 65 rare terms, 126 specialized names, 101 short and 64 contradict.
+

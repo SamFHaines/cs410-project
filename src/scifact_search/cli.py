@@ -65,6 +65,12 @@ def _parse_args(argv=None) -> dict[str, Any]:
     search_dense_parser.add_argument("--top-k", type=positive_int, default=10)
     search_dense_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
 
+    label_parser = action_parser.add_parser("label-claims")
+    label_parser.add_argument("--split", required=True, choices=("train", "dev"))
+    label_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    label_parser.add_argument("--output", type=Path, default=None,
+                              help="Default: results/claim_types_<split>.csv")
+
     run_dense_parser = action_parser.add_parser("run-dense")
     add_dense_arguments(run_dense_parser)
     run_dense_parser.add_argument("--split", required=True, choices=("train", "dev", "test"))
@@ -211,6 +217,22 @@ def _main_run_dense(model_name: str, split: str, top_k: int, output: Path | None
     print(f"Wrote {lines} results for {len(queries)} {split} claims to {output}")
 
 
+def _main_label_claims(split: str, raw_dir: Path, output: Path | None, **kwargs) -> None:
+    from .claim_types import label_claims, write_claim_types
+    from .dataset import SciFactDataset
+
+    output = output or Path("results") / f"claim_types_{split}.csv"
+    rows, cutoffs = label_claims(SciFactDataset(raw_dir), split)
+    count = write_claim_types(rows, cutoffs, output)
+
+    print(f"Wrote {count} {split} claims to {output}")
+    for column in ("low_overlap", "has_negation", "has_number", "has_acronym_or_symbol",
+                   "has_rare_term", "has_specialized_name"):
+        print(f"  {column:<22} {sum(getattr(r, column) for r in rows):>4}")
+    print(f"  {'short':<22} {sum(r.length_bucket == 'short' for r in rows):>4}")
+    print(f"  {'CONTRADICT':<22} {sum(r.label == 'CONTRADICT' for r in rows):>4}")
+
+
 ACTION_FUNCTIONS = MappingProxyType({
     "prepare": _main_prepare,
     "index-bm25": _main_index_bm25,
@@ -219,6 +241,7 @@ ACTION_FUNCTIONS = MappingProxyType({
     "index-dense": _main_index_dense,
     "search-dense": _main_search_dense,
     "run-dense": _main_run_dense,
+    "label-claims": _main_label_claims,
 })
 
 
