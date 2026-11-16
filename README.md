@@ -170,6 +170,17 @@ At `cc_alpha=0` or `cc_alpha=1`, documents from the zero-weight retriever remain
 
 SUPPORT and CONTRADICT documents both receive relevance `1`. For each claim, an abstract receives one relevance judgment, regardless of how many evidence sentence sets it contains. (We can change this if we want.)
 
+## Evaluating run files
+
+```bash
+python3 -m scifact_search.cli run-bm25 --split dev --k1 1.5 --b 0.5   # writes runs/bm25-dev.trec
+python3 -m scifact_search.cli evaluate --split dev --runs runs/bm25-dev.trec runs/dense-bge-base-dev.trec
+```
+
+`evaluate` scores each run with `ir_measures` on nDCG@10, AP@10 (MAP@10 when averaged), R@10, P@10 and R@100, over the judged claims only (188 on dev, 505 on train). A judged claim missing from a run scores 0. It writes `results/metrics_<split>.csv` (one row per run) and `results/per_claim_<split>.csv` (one row per claim and run, joinable to the claim-type labels on `claim_id`). R@100 needs at least 100 results per claim, so `evaluate` warns when a run is shallower. Most claims have one relevant abstract, so P@10 is at most about 0.1.
+
+BM25's `k1=1.5, b=0.5` and the `bge-base` model were chosen on train in `src/optimizer.ipynb`; report dev numbers from those settings only.
+
 ## Claim-type labels
 
 For failure analysis, each evaluable claim (one with at least one relevant abstract) is labelled by type, so per-claim scores from any method can be compared by claim type.

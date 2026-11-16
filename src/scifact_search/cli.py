@@ -79,6 +79,22 @@ def _parse_args(argv=None) -> dict[str, Any]:
                                   help="Default: runs/dense-<model>-<split>.trec")
     run_dense_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
 
+    run_bm25_parser = action_parser.add_parser("run-bm25")
+    run_bm25_parser.add_argument("--split", required=True, choices=("train", "dev", "test"))
+    run_bm25_parser.add_argument("--top-k", type=positive_int, default=100)
+    run_bm25_parser.add_argument("--k1", type=float, default=0.9)
+    run_bm25_parser.add_argument("--b", type=float, default=0.4)
+    run_bm25_parser.add_argument("--index-dir", type=Path, default=Path("indexes/bm25"))
+    run_bm25_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    run_bm25_parser.add_argument("--output", type=Path, default=None,
+                                 help="Default: runs/bm25-<split>.trec")
+
+    evaluate_parser = action_parser.add_parser("evaluate")
+    evaluate_parser.add_argument("--split", required=True, choices=("train", "dev"))
+    evaluate_parser.add_argument("--runs", type=Path, nargs="+", required=True)
+    evaluate_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    evaluate_parser.add_argument("--output-dir", type=Path, default=Path("results"))
+
     args = parser.parse_args(argv)
     return vars(args)
 
@@ -217,6 +233,53 @@ def _main_run_dense(model_name: str, split: str, top_k: int, output: Path | None
     print(f"Wrote {lines} results for {len(queries)} {split} claims to {output}")
 
 
+def _main_run_bm25(split: str, top_k: int, k1: float, b: float, index_dir: Path, raw_dir: Path,
+                   output: Path | None, **kwargs) -> None:
+    from datetime import datetime, timezone
+    from .dataset import SciFactDataset
+    from .retrieval.bm25 import BM25Retriever
+    from .runs import write_trec_run
+
+    output = output or Path("runs") / f"bm25-{split}.trec"
+    dataset = SciFactDataset(raw_dir)
+    queries = list(dataset.iter_queries(split))
+
+    with BM25Retriever(index_dir, dataset.abstracts, k1=k1, b=b) as retriever:
+        results = {q.query_id: retriever.search(q.text, top_k=top_k) for q in queries}
+
+    metadata = {
+        "run_tag": "bm25",
+        "split": split,
+        "top_k": top_k,
+        "num_queries": len(queries),
+        "k1": k1,
+        "b": b,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    lines = write_trec_run(results, output, run_tag="bm25", metadata=metadata)
+    print(f"Wrote {lines} results for {len(queries)} {split} claims to {output}")
+
+
+def _main_evaluate(split: str, runs: list[Path], raw_dir: Path, output_dir: Path,
+                   **kwargs) -> None:
+    from .dataset import SciFactDataset
+    from .evaluation import METRIC_NAMES, REQUIRED_DEPTH, evaluate_run, evaluation_qrels
+    from .evaluation import write_evaluations
+
+    qrels = evaluation_qrels(SciFactDataset(raw_dir), split)
+    evaluations = [evaluate_run(run, qrels, split) for run in runs]
+    summary_file, per_claim_file = write_evaluations(evaluations, split, output_dir)
+
+    width = max(len(e.run_name) for e in evaluations)
+    print(f"{'run':<{width}}  " + "  ".join(f"{name:>8}" for name in METRIC_NAMES))
+    for e in evaluations:
+        print(f"{e.run_name:<{width}}  "
+              + "  ".join(f"{e.summary[name]:>8.4f}" for name in METRIC_NAMES))
+        if e.depth < REQUIRED_DEPTH:
+            print(f"  warning: some claims have only {e.depth} results; R@100 is understated")
+    print(f"\n{len(qrels)} judged {split} claims. Wrote {summary_file} and {per_claim_file}")
+
+
 def _main_label_claims(split: str, raw_dir: Path, output: Path | None, **kwargs) -> None:
     from .claim_types import label_claims, write_claim_types
     from .dataset import SciFactDataset
@@ -242,6 +305,8 @@ ACTION_FUNCTIONS = MappingProxyType({
     "search-dense": _main_search_dense,
     "run-dense": _main_run_dense,
     "label-claims": _main_label_claims,
+    "run-bm25": _main_run_bm25,
+    "evaluate": _main_evaluate,
 })
 
 
