@@ -198,3 +198,56 @@ def test_label_claims_cli(tmp_path, dataset, capsys):
 def test_label_claims_cli_rejects_test_split():
     with pytest.raises(SystemExit):
         cli._parse_args(["label-claims", "--split", "test"])
+
+
+def _claim_types(claim_id, **flags):
+    from scifact_search.claim_types import ClaimTypes
+    values = {c: False for c in ("low_overlap", "has_negation", "has_number",
+                                 "has_acronym_or_symbol", "has_rare_term", "has_specialized_name")}
+    values.update(flags)
+    return ClaimTypes(claim_id=claim_id, word_overlap=0.5, claim_length=10, length_bucket="short",
+                      label="SUPPORT", num_relevant=1, **values)
+
+
+def _population(size=60):
+    columns = ("low_overlap", "has_negation", "has_number", "has_acronym_or_symbol",
+               "has_rare_term", "has_specialized_name")
+    return [_claim_types(str(i), **{columns[i % 6]: True, columns[(i + 1) % 6]: i % 2 == 0})
+            for i in range(size)]
+
+
+def test_stratified_sample_meets_minimums():
+    from scifact_search.claim_types import CHECK_COLUMNS, stratified_sample
+    sample = stratified_sample(_population(), n=40, min_each=5, seed=0)
+    assert len(sample) == 40 and len({r.claim_id for r in sample}) == 40
+    for column in CHECK_COLUMNS:
+        positives = sum(getattr(r, column) for r in sample)
+        assert positives >= 5 and len(sample) - positives >= 5
+    assert [r.claim_id for r in sample] == sorted((r.claim_id for r in sample), key=int)
+    assert sample == stratified_sample(_population(), n=40, min_each=5, seed=0)
+
+
+def test_stratified_sample_errors():
+    from scifact_search.claim_types import stratified_sample
+    with pytest.raises(ValueError, match="Not enough claims"):
+        stratified_sample([_claim_types(str(i)) for i in range(50)], n=40, min_each=5, seed=0)
+    with pytest.raises(ValueError, match="more than n"):
+        stratified_sample(_population(), n=8, min_each=5, seed=0)
+    with pytest.raises(ValueError, match="fewer than n"):
+        stratified_sample(_population(), n=100, min_each=1, seed=0)
+
+
+def test_write_label_sample(tmp_path):
+    from scifact_search.claim_types import write_label_sample
+    rows = _population()
+    claims = {r.claim_id: type("C", (), {"text": f"Claim {r.claim_id}."})() for r in rows}
+    counts = write_label_sample(rows, claims, tmp_path / "s.csv", n=40, min_each=5, seed=1)
+
+    with (tmp_path / "s.csv").open(encoding="utf-8", newline="") as f:
+        records = list(csv.DictReader(f))
+    assert len(records) == 40
+    assert records[0]["claim"].startswith("Claim ") and records[0]["has_number_correct"] == ""
+    sidecar = json.loads((tmp_path / "s.csv.json").read_text())
+    assert sidecar["seed"] == 1
+    assert sidecar["counts"]["has_number"] == {"positive": counts["has_number"][0],
+                                               "negative": counts["has_number"][1]}
