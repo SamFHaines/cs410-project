@@ -181,6 +181,24 @@ python3 -m scifact_search.cli evaluate --split dev --runs runs/bm25-dev.trec run
 
 BM25's `k1=1.5, b=0.5` and the `bge-base` model were chosen on train in `src/optimizer.ipynb`; report dev numbers from those settings only.
 
+## Long abstracts and prefix ablations
+
+`run-dense-split` scores each abstract by its best passage, where a passage is the title plus a group of `--window` consecutive sentences. `--mode long` splits only the abstracts the model would truncate. `--mode long-head` is a control that splits only the part of those abstracts the model already sees. `--mode all` splits every abstract. Passage embeddings are saved under `indexes/dense-passages/<model>/`, and the run's `.json` file records which abstracts are truncated and where.
+
+```bash
+python3 -m scifact_search.cli run-dense-split --model bge-base --split dev --mode long --window 3
+python3 -m scifact_search.cli compare-long-abstracts --split dev --baseline runs/dense-bge-base-dev.trec \
+  --runs runs/dense-bge-base-long-w3-dev.trec
+```
+
+`compare-long-abstracts` compares per-claim nDCG@10 with a baseline run on subsets of claims, for example claims whose evidence lies past the cut. It reports wins, ties and losses, and an exact sign test.
+
+The ablation models `bge-base-noprefix`, `e5-base-noprefix` and `e5-base-noqueryprefix` drop the models' query and passage prefixes. They work with `run-dense` but are not candidates for the main comparison.
+
+`sample-claim-labels` draws a stratified sample of claims for checking the claim-type labels by hand.
+
+Results and reproduction commands: `docs/long-abstracts-and-label-check.md`.
+
 ## Claim-type labels
 
 For failure analysis, each evaluable claim (one with at least one relevant abstract) is labelled by type, so per-claim scores from any method can be compared by claim type.

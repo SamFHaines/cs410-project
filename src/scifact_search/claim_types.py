@@ -1,16 +1,17 @@
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 import csv
 from dataclasses import asdict, dataclass, fields
 import json
 from pathlib import Path
+import random
 import re
 from statistics import median
 from typing import Literal
 
 from .dataset import SciFactDataset
 from .export import _render_document
-from .models import Abstract, EvidenceLabel, Split
+from .models import Abstract, Claim, EvidenceLabel, Split
 
 STOPWORDS = frozenset("""
 a an the and or but if of to in on at by for with from as into onto over under than then
@@ -148,6 +149,61 @@ def label_claims(dataset: SciFactDataset,
         for r in raw
     ]
     return rows, cutoffs
+
+
+CHECK_COLUMNS = ("low_overlap", "has_negation", "has_number", "has_acronym_or_symbol",
+                 "has_rare_term", "has_specialized_name")
+
+
+def stratified_sample(rows: Sequence[ClaimTypes], n: int, min_each: int,
+                      seed: int) -> list[ClaimTypes]:
+    order = list(rows)
+    random.Random(seed).shuffle(order)
+    need = {(column, value): min_each for column in CHECK_COLUMNS for value in (True, False)}
+    chosen: list[ClaimTypes] = []
+
+    def covers(row: ClaimTypes) -> int:
+        return sum(need[(c, getattr(row, c))] > 0 for c in CHECK_COLUMNS)
+
+    while any(need.values()):
+        candidates = [row for row in order if row not in chosen and covers(row)]
+        if not candidates:
+            raise ValueError(f"Not enough claims to get {min_each} positives and negatives "
+                             f"for every label column.")
+        best = max(candidates, key=covers)
+        chosen.append(best)
+        for column in CHECK_COLUMNS:
+            key = (column, getattr(best, column))
+            need[key] = max(need[key] - 1, 0)
+    if len(chosen) > n:
+        raise ValueError(f"Meeting the minimums takes {len(chosen)} claims, more than n={n}.")
+    chosen += [row for row in order if row not in chosen][:n - len(chosen)]
+    if len(chosen) < n:
+        raise ValueError(f"Only {len(chosen)} claims are available, fewer than n={n}.")
+    return sorted(chosen, key=lambda row: int(row.claim_id))
+
+
+def write_label_sample(rows: Sequence[ClaimTypes], claims: Mapping[str, Claim], file: Path, *,
+                       n: int, min_each: int, seed: int) -> dict[str, tuple[int, int]]:
+    sample = stratified_sample(rows, n, min_each, seed)
+    file = Path(file)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    with file.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["claim_id", "claim", *CHECK_COLUMNS,
+                         *(f"{c}_correct" for c in CHECK_COLUMNS), "notes"])
+        for row in sample:
+            writer.writerow([row.claim_id, claims[row.claim_id].text,
+                             *(getattr(row, c) for c in CHECK_COLUMNS),
+                             *([""] * len(CHECK_COLUMNS)), ""])
+
+    counts = {c: (sum(getattr(r, c) for r in sample), sum(not getattr(r, c) for r in sample))
+              for c in CHECK_COLUMNS}
+    file.with_name(file.name + ".json").write_text(json.dumps({
+        "n": n, "min_each": min_each, "seed": seed,
+        "counts": {c: {"positive": p, "negative": q} for c, (p, q) in counts.items()},
+    }, indent=2), encoding="utf-8")
+    return counts
 
 
 def write_claim_types(rows: Iterable[ClaimTypes], cutoffs: ClaimTypeCutoffs, file: Path) -> int:
