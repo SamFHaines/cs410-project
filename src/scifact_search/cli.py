@@ -118,6 +118,23 @@ def _parse_args(argv=None) -> dict[str, Any]:
     run_bm25_parser.add_argument("--output", type=Path, default=None,
                                  help="Default: runs/bm25-<split>.trec")
 
+    run_qld_parser = action_parser.add_parser("run-qld")
+    run_qld_parser.add_argument("--split", required=True, choices=("train", "dev", "test"))
+    run_qld_parser.add_argument("--top-k", type=positive_int, default=100)
+    run_qld_parser.add_argument("--mu", type=float, default=1000.0)
+    run_qld_parser.add_argument("--index-dir", type=Path, default=Path("indexes/bm25"))
+    run_qld_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    run_qld_parser.add_argument("--output", type=Path, default=None,
+                                help="Default: runs/qld-<split>.trec")
+
+    from .qld_experiments import DEFAULT_MU_VALUES
+
+    tune_qld_parser = action_parser.add_parser("tune-qld")
+    tune_qld_parser.add_argument("--mu-values", type=float, nargs="+", default=DEFAULT_MU_VALUES)
+    tune_qld_parser.add_argument("--index-dir", type=Path, default=Path("indexes/bm25"))
+    tune_qld_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    tune_qld_parser.add_argument("--output-dir", type=Path, default=Path("results/qld-tuning"))
+
     evaluate_parser = action_parser.add_parser("evaluate")
     evaluate_parser.add_argument("--split", required=True, choices=("train", "dev"))
     evaluate_parser.add_argument("--runs", type=Path, nargs="+", required=True)
@@ -162,12 +179,10 @@ def _main_index_bm25(collection_file: Path, index_dir: Path, **kwargs) -> None:
 
 
 def _main_search_bm25(raw_dir: Path, index_dir: Path, query: str, top_k: int,
-                      k1: float, b: float, **kwargs) -> None:
     from .dataset import SciFactDataset
     from .retrieval.bm25 import BM25Retriever
 
     dataset = SciFactDataset(raw_dir)
-    with BM25Retriever(index_dir, dataset.abstracts, k1=k1, b=b) as retriever:
         hits = retriever.search(query, top_k=top_k)
 
     _print_hits(query, hits)
@@ -371,6 +386,22 @@ def _main_run_bm25(split: str, top_k: int, k1: float, b: float, index_dir: Path,
     print(f"Wrote {lines} results for {len(queries)} {split} claims to {output}")
 
 
+def _main_run_qld(split: str, top_k: int, mu: float, index_dir: Path, raw_dir: Path,
+                  output: Path | None, **kwargs) -> None:
+    from .dataset import SciFactDataset
+    from .qld_experiments import run_qld
+
+    output = output or Path("runs") / f"qld-{split}.trec"
+    run_qld(SciFactDataset(raw_dir), index_dir, output, split=split, mu=mu, top_k=top_k)
+    print(f"Wrote QLD {split} results to {output}")
+
+
+def _main_tune_qld(raw_dir: Path, index_dir: Path, output_dir: Path, mu_values, **kwargs) -> None:
+    from .qld_experiments import tune_qld
+
+    tune_qld(raw_dir, index_dir, output_dir, mu_values=mu_values)
+
+
 def _main_evaluate(split: str, runs: list[Path], raw_dir: Path, output_dir: Path,
                    **kwargs) -> None:
     from .dataset import SciFactDataset
@@ -417,6 +448,8 @@ ACTION_FUNCTIONS = MappingProxyType({
     "run-dense": _main_run_dense,
     "label-claims": _main_label_claims,
     "run-bm25": _main_run_bm25,
+    "run-qld": _main_run_qld,
+    "tune-qld": _main_tune_qld,
     "run-dense-split": _main_run_dense_split,
     "compare-long-abstracts": _main_compare_long_abstracts,
     "sample-claim-labels": _main_sample_claim_labels,
