@@ -1,0 +1,168 @@
+{
+  "claim_id": "1333",
+  "split": "train",
+  "model": "gpt-6.1-terra",
+  "claim": "Two variants of chromosome 6q21 are associated with radiation therapy-induced second malignancies in pediatric Hodgkin lymphoma patients.",
+  "results": [
+    {
+      "rank": 1,
+      "abstract": {
+        "doc_id": "1649738",
+        "title": "Variants at 6q21 implicate PRDM1 in the etiology of therapy-induced second malignancies after Hodgkin's lymphoma",
+        "sentences": [
+          {
+            "index": 0,
+            "text": "Survivors of pediatric Hodgkin's lymphoma are at risk for radiation therapy–induced second malignant neoplasms (SMNs)."
+          },
+          {
+            "index": 1,
+            "text": "We identified two variants at chromosome 6q21 associated with SMNs in survivors of Hodgkin's lymphoma treated with radiation therapy as children but not as adults."
+          },
+          {
+            "index": 2,
+            "text": "The variants comprise a risk locus associated with decreased basal expression of PRDM1 (encoding PR domain containing 1, with ZNF domain) and impaired induction of the PRDM1 protein after radiation exposure."
+          },
+          {
+            "index": 3,
+            "text": "These data suggest a new gene-exposure interaction that may implicate PRDM1 in the etiology of radiation therapy-induced SMNs."
+          }
+        ],
+        "structured": false
+      },
+      "score": 1.0,
+      "assessment": {
+        "stance": "SUPPORT",
+        "explanation": "Sentence 1 reports that two 6q21 variants are associated with second malignancies in Hodgkin lymphoma survivors treated with radiation as children.",
+        "evidence": [
+          {
+            "index": 1,
+            "text": "We identified two variants at chromosome 6q21 associated with SMNs in survivors of Hodgkin's lymphoma treated with radiation therapy as children but not as adults."
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "rank": 2,
+      "abstract": {
+        "doc_id": "2360905",
+        "title": "Integrated molecular genetic profiling of pediatric high-grade gliomas reveals key differences with the adult disease.",
+        "sentences": [
+          {
+            "index": 0,
+            "text": "PURPOSE To define copy number alterations and gene expression signatures underlying pediatric high-grade glioma (HGG).   \n"
+          },
+          {
+            "index": 1,
+            "text": "PATIENTS AND METHODS We conducted a high-resolution analysis of genomic imbalances in 78 de novo pediatric HGGs, including seven diffuse intrinsic pontine gliomas, and 10 HGGs arising in children who received cranial irradiation for a previous cancer using single nucleotide polymorphism microarray analysis."
+          },
+          {
+            "index": 2,
+            "text": "Gene expression was analyzed with gene expression microarrays for 53 tumors."
+          },
+          {
+            "index": 3,
+            "text": "Results were compared with publicly available data from adult tumors.   \n"
+          },
+          {
+            "index": 4,
+            "text": "RESULTS Significant differences in copy number alterations distinguish childhood and adult glioblastoma."
+          },
+          {
+            "index": 5,
+            "text": "PDGFRA was the predominant target of focal amplification in childhood HGG, including diffuse intrinsic pontine gliomas, and gene expression analyses supported an important role for deregulated PDGFRalpha signaling in pediatric HGG."
+          },
+          {
+            "index": 6,
+            "text": "No IDH1 hotspot mutations were found in pediatric tumors, highlighting molecular differences with adult secondary glioblastoma."
+          },
+          {
+            "index": 7,
+            "text": "Pediatric and adult glioblastomas were clearly distinguished by frequent gain of chromosome 1q (30% v 9%, respectively) and lower frequency of chromosome 7 gain (13% v 74%, respectively) and 10q loss (35% v 80%, respectively)."
+          },
+          {
+            "index": 8,
+            "text": "PDGFRA amplification and 1q gain occurred at significantly higher frequency in irradiation-induced tumors, suggesting that these are initiating events in childhood gliomagenesis."
+          },
+          {
+            "index": 9,
+            "text": "A subset of pediatric HGGs showed minimal copy number changes.   \n"
+          },
+          {
+            "index": 10,
+            "text": "CONCLUSION Integrated molecular profiling showed substantial differences in the molecular features underlying pediatric and adult HGG, indicating that findings in adult tumors cannot be simply extrapolated to younger patients."
+          },
+          {
+            "index": 11,
+            "text": "PDGFRalpha may be a useful target for pediatric HGG, including diffuse pontine gliomas."
+          }
+        ],
+        "structured": true
+      },
+      "score": 0.3256122133446912,
+      "assessment": {
+        "stance": "NEI",
+        "explanation": "The abstract reports alterations in irradiation-induced pediatric gliomas, but does not address chromosome 6q21 variants or second malignancies in pediatric Hodgkin lymphoma patients.",
+        "evidence": []
+      },
+      "error": null
+    },
+    {
+      "rank": 3,
+      "abstract": {
+        "doc_id": "1153655",
+        "title": "Familial risk of lymphoproliferative tumors in families of patients with chronic lymphocytic leukemia: results from the Swedish Family-Cancer Database.",
+        "sentences": [
+          {
+            "index": 0,
+            "text": "The importance of genetic factors in etiology of chronic lymphocytic leukemia (CLL) is suggested by family and population studies."
+          },
+          {
+            "index": 1,
+            "text": "However, the spectrum of malignancies sharing common genetic factors with CLL and the effects of sex and age on familial risk are unknown."
+          },
+          {
+            "index": 2,
+            "text": "We used the Swedish Family-Cancer Database to test for increased familial risks of CLL and other lymphoproliferative tumors."
+          },
+          {
+            "index": 3,
+            "text": "Cancer diagnoses from 1958 to 1998 were assessed in 14 336 first-degree relatives of 5918 CLL cases and in 28 876 first-degree relatives of 11 778 controls."
+          },
+          {
+            "index": 4,
+            "text": "Cancer risks in relatives of cases were compared with those in relatives of controls using marginal survival models."
+          },
+          {
+            "index": 5,
+            "text": "Relatives of cases were at significantly increased risk for CLL (relative risk [RR] = 7.52; 95% confidence interval [CI], 3.63-15.56), for non-Hodgkin lymphoma (RR = 1.45; 95% CI, 0.98-2.16), and for Hodgkin lymphoma (RR = 2.35; 95% CI, 1.08-5.08)."
+          },
+          {
+            "index": 6,
+            "text": "CLL risks were similar in parents, siblings, and offspring of cases, in male and female relatives, and were not affected by the case's age at diagnosis."
+          },
+          {
+            "index": 7,
+            "text": "Anticipation was not significant when analyzed using life table methods."
+          },
+          {
+            "index": 8,
+            "text": "We conclude that the familial component of CLL is shared with other lymphoproliferative malignances, suggesting common genetic pathways."
+          },
+          {
+            "index": 9,
+            "text": "However, because clinically diagnosed CLL is uncommon, absolute excess risk to relatives is small."
+          }
+        ],
+        "structured": false
+      },
+      "score": 0.21818012477575108,
+      "assessment": {
+        "stance": "NEI",
+        "explanation": "The abstract does not address chromosome 6q21 variants or radiation-induced second malignancies in pediatric Hodgkin lymphoma patients.",
+        "evidence": []
+      },
+      "error": null
+    }
+  ]
+}
