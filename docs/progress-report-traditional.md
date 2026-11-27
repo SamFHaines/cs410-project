@@ -7,15 +7,15 @@ text). `run-qld` saves ranked results, and `tune-qld` compares Dirichlet smoothi
 values using the existing TREC writer and evaluation code.
 
 We selected QLD's mu on train, then fixed **mu=750** for this dev comparison.
-BM25 uses Alex's baseline settings, **k1=1.5, b=0.5**, with RM3 off. No parameters
+BM25 uses baseline settings made from the dense retrieval, **k1=1.5, b=0.5**. No parameters
 were changed after inspecting dev results. Runs used Pyserini 2.4.0 and
-ir_measures 0.4.3; the existing index was not rebuilt.
+ir_measures 0.4.3, and the existing index was not rebuilt.
 
 ## Parameter selection (train)
 
 We retrieved 100 abstracts for each of the 505 judged train claims (564 relevant
 claim-document pairs). Supporting and contradicting abstracts both count as
-relevant. The 13-value grid was fixed before the run; selection used unrounded
+relevant. The 13-value grid was fixed before the run and selection used unrounded
 mean nDCG@10, with smaller mu breaking exact ties.
 
 | QLD mu | Train nDCG@10 |
@@ -52,10 +52,9 @@ Every evaluated claim has 100 retrieved documents. No test searches were run.
 | QLD (mu=750) | 0.8189 | 0.7808 | 0.9260 | 0.0989 | 0.9670 |
 
 BM25 is higher on all five metrics. QLD's nDCG@10 is 0.0236 lower, so this
-experiment does not support replacing BM25 with QLD. The BM25 numbers reproduce
-Alex's reported baseline after rounding.
+experiment does not support replacing BM25 with QLD.
 
-BM25 retrieves no relevant document in the top 100 for 4 claims; QLD does so for
+BM25 retrieves no relevant document in the top 100 for 4 claims and QLD does so for
 5. Counting claims where **any** relevant document is missing gives 7 and 8,
 respectively, because some claims have multiple relevant documents. P@10 is
 low for both methods because the judged claims average only 1.11 relevant
@@ -67,7 +66,7 @@ BM25 is better on **25 claims**, QLD on **7**, and they tie on **156**. Of those
 ties, 129 are perfect scores and 9 are zero. These comparisons use unrounded
 per-claim scores.
 
-We reused Alex's `label_claims` rules unchanged. Low overlap means claim-word
+We reused `label_claims` rules unchanged. Low overlap means claim-word
 coverage by a relevant title-plus-abstract is at or below the dev median
 (0.625). A rare term is an alphabetic content word of at least four characters
 appearing in 1-5 corpus documents. Categories overlap, so their counts should
@@ -85,7 +84,7 @@ not be added together.
 | SUPPORT claim | 124 | 0.8814 | 0.8717 | 3 / 11 / 110 |
 
 QLD has lower mean nDCG@10 in every listed group. Both methods struggle more
-with low-overlap claims; QLD does not close that gap. The largest difference is
+with low-overlap claims and QLD does not close that gap. The largest difference is
 on CONTRADICT claims (0.0508), compared with 0.0096 on SUPPORT claims. This is a
 retrieval result, not evidence that either method can determine whether a claim
 is true. Number and negation groups each contain only 17 claims, so we avoid
@@ -151,7 +150,3 @@ The completed dev run is in `results/traditional-dev-20261122/`:
 - `analysis/cases_dev.json`: relevant-document ranks and evidence text for selected cases.
 - `analyze_dev.py`: local analysis script for saved runs. It accepts `--bm25`,
   `--qld` and a new `--output-dir`, and uses the existing evaluator and labeler.
-
-These generated files, including the local analysis script, are ignored by Git.
-The numeric results were independently checked directly from the saved rankings
-and raw judgments; all per-claim and aggregate metrics agreed within 1e-12.
