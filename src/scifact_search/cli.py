@@ -179,10 +179,12 @@ def _main_index_bm25(collection_file: Path, index_dir: Path, **kwargs) -> None:
 
 
 def _main_search_bm25(raw_dir: Path, index_dir: Path, query: str, top_k: int,
+                      k1: float, b: float, **kwargs) -> None:
     from .dataset import SciFactDataset
     from .retrieval.bm25 import BM25Retriever
 
     dataset = SciFactDataset(raw_dir)
+    with BM25Retriever(index_dir, dataset.abstracts, k1=k1, b=b) as retriever:
         hits = retriever.search(query, top_k=top_k)
 
     _print_hits(query, hits)
