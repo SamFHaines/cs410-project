@@ -7,7 +7,7 @@ name = "scifact-search"
 version = "0.1.0"
 description = "CS410 scientific claim evidence retrieval project"
 requires-python = ">=3.11"
-dependencies = ["numpy", "sentence-transformers>=6.1"]
+dependencies = ["numpy", "sentence-transformers>=6.1", "ir_measures==0.4.3"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

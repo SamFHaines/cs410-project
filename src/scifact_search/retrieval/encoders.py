@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Protocol
 
@@ -65,11 +65,23 @@ ENCODER_CONFIGS = MappingProxyType({
 })
 
 
+ABLATION_CONFIGS = MappingProxyType({
+    "bge-base-noprefix": replace(ENCODER_CONFIGS["bge-base"], name="bge-base-noprefix",
+                                 query_prefix=""),
+    "e5-base-noprefix": replace(ENCODER_CONFIGS["e5-base"], name="e5-base-noprefix",
+                                query_prefix="", document_prefix=""),
+    "e5-base-noqueryprefix": replace(ENCODER_CONFIGS["e5-base"], name="e5-base-noqueryprefix",
+                                     query_prefix=""),
+})
+assert not ENCODER_CONFIGS.keys() & ABLATION_CONFIGS.keys()
+ALL_CONFIGS = MappingProxyType({**ENCODER_CONFIGS, **ABLATION_CONFIGS})
+
+
 def get_encoder_config(name: str) -> EncoderConfig:
     try:
-        return ENCODER_CONFIGS[name]
+        return ALL_CONFIGS[name]
     except KeyError:
-        available_options = ", ".join(sorted(ENCODER_CONFIGS))
+        available_options = ", ".join(sorted(ALL_CONFIGS))
         raise ValueError(f"Unknown encoder {name!r}. Valid options: {available_options}") from None
 
 

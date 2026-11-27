@@ -34,7 +34,7 @@ def _parse_args(argv=None) -> dict[str, Any]:
     qld_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
     qld_parser.add_argument("--mu", type=float, default=1000.0)
 
-    from .retrieval.encoders import DEVICES, ENCODER_CONFIGS
+    from .retrieval.encoders import ALL_CONFIGS, DEVICES
 
     def positive_int(value: str) -> int:
         from argparse import ArgumentTypeError
@@ -48,7 +48,7 @@ def _parse_args(argv=None) -> dict[str, Any]:
 
     def add_dense_arguments(dense_parser):
         dense_parser.add_argument("--model", dest="model_name", required=True,
-                                  choices=sorted(ENCODER_CONFIGS))
+                                  choices=sorted(ALL_CONFIGS))
         dense_parser.add_argument("--collection-file", type=Path,
                                   default=Path("data/prepared/scifact/collection/corpus.jsonl"))
         dense_parser.add_argument("--index-root", type=Path, default=Path("indexes/dense"))
@@ -65,6 +65,12 @@ def _parse_args(argv=None) -> dict[str, Any]:
     search_dense_parser.add_argument("--top-k", type=positive_int, default=10)
     search_dense_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
 
+    label_parser = action_parser.add_parser("label-claims")
+    label_parser.add_argument("--split", required=True, choices=("train", "dev"))
+    label_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    label_parser.add_argument("--output", type=Path, default=None,
+                              help="Default: results/claim_types_<split>.csv")
+
     run_dense_parser = action_parser.add_parser("run-dense")
     add_dense_arguments(run_dense_parser)
     run_dense_parser.add_argument("--split", required=True, choices=("train", "dev", "test"))
@@ -72,6 +78,51 @@ def _parse_args(argv=None) -> dict[str, Any]:
     run_dense_parser.add_argument("--output", type=Path, default=None,
                                   help="Default: runs/dense-<model>-<split>.trec")
     run_dense_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+
+    run_split_parser = action_parser.add_parser("run-dense-split")
+    add_dense_arguments(run_split_parser)
+    run_split_parser.add_argument("--split", required=True, choices=("train", "dev", "test"))
+    run_split_parser.add_argument("--mode", required=True, choices=("long", "long-head", "all"))
+    run_split_parser.add_argument("--window", type=positive_int, required=True)
+    run_split_parser.add_argument("--top-k", type=positive_int, default=100)
+    run_split_parser.add_argument("--passage-root", type=Path,
+                                  default=Path("indexes/dense-passages"))
+    run_split_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    run_split_parser.add_argument("--output", type=Path, default=None,
+                                  help="Default: runs/dense-<model>-<mode>-w<window>-<split>.trec")
+
+    compare_parser = action_parser.add_parser("compare-long-abstracts")
+    compare_parser.add_argument("--split", required=True, choices=("train", "dev"))
+    compare_parser.add_argument("--baseline", type=Path, required=True)
+    compare_parser.add_argument("--runs", type=Path, nargs="+", required=True)
+    compare_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    compare_parser.add_argument("--output", type=Path, default=None,
+                                help="Default: results/long-abstracts/compare_<baseline>.csv")
+
+    sample_parser = action_parser.add_parser("sample-claim-labels")
+    sample_parser.add_argument("--split", required=True, choices=("train", "dev"))
+    sample_parser.add_argument("--n", type=positive_int, default=40)
+    sample_parser.add_argument("--min-each", type=positive_int, default=5)
+    sample_parser.add_argument("--seed", type=int, default=0)
+    sample_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    sample_parser.add_argument("--output", type=Path, default=None,
+                               help="Default: results/label-check/claim_label_sample_<split>.csv")
+
+    run_bm25_parser = action_parser.add_parser("run-bm25")
+    run_bm25_parser.add_argument("--split", required=True, choices=("train", "dev", "test"))
+    run_bm25_parser.add_argument("--top-k", type=positive_int, default=100)
+    run_bm25_parser.add_argument("--k1", type=float, default=0.9)
+    run_bm25_parser.add_argument("--b", type=float, default=0.4)
+    run_bm25_parser.add_argument("--index-dir", type=Path, default=Path("indexes/bm25"))
+    run_bm25_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    run_bm25_parser.add_argument("--output", type=Path, default=None,
+                                 help="Default: runs/bm25-<split>.trec")
+
+    evaluate_parser = action_parser.add_parser("evaluate")
+    evaluate_parser.add_argument("--split", required=True, choices=("train", "dev"))
+    evaluate_parser.add_argument("--runs", type=Path, nargs="+", required=True)
+    evaluate_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw/scifact"))
+    evaluate_parser.add_argument("--output-dir", type=Path, default=Path("results"))
 
     args = parser.parse_args(argv)
     return vars(args)
@@ -211,6 +262,151 @@ def _main_run_dense(model_name: str, split: str, top_k: int, output: Path | None
     print(f"Wrote {lines} results for {len(queries)} {split} claims to {output}")
 
 
+def _main_run_dense_split(model_name: str, split: str, mode: str, window: int, top_k: int,
+                          output: Path | None, raw_dir: Path, collection_file: Path,
+                          index_root: Path, passage_root: Path, batch_size: int,
+                          device: str | None, **kwargs) -> None:
+    from datetime import datetime, timezone
+    from .dataset import SciFactDataset
+    from .dense_indexing import library_versions
+    from .long_abstracts import open_passage_retriever
+    from .runs import write_trec_run
+
+    run_tag = f"dense-{model_name}-{mode}-w{window}"
+    output = output or Path("runs") / f"{run_tag}-{split}.trec"
+    dataset = SciFactDataset(raw_dir)
+    queries = list(dataset.iter_queries(split))
+
+    retriever, points = open_passage_retriever(
+        collection_file, index_root, passage_root, dataset.abstracts, model_name,
+        mode=mode, window=window, device=device, batch_size=batch_size, show_progress=True,
+    )
+    with retriever:
+        hits = retriever.batch_search([q.text for q in queries], top_k=top_k,
+                                      batch_size=batch_size)
+        metadata = {
+            "run_tag": run_tag,
+            "split": split,
+            "mode": mode,
+            "window": window,
+            "top_k": top_k,
+            "num_queries": len(queries),
+            "num_units": retriever.num_units,
+            "num_split_documents": retriever.num_split_documents,
+            "query_device": retriever.whole.device,
+            "query_batch_size": batch_size,
+            "versions": library_versions(),
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "index": retriever.whole.manifest,
+            "passage_index": retriever.passage_manifest,
+            "truncation_points": points,
+        }
+
+    lines = write_trec_run({q.query_id: h for q, h in zip(queries, hits)}, output,
+                           run_tag=run_tag, metadata=metadata)
+    print(f"{len(points)} abstracts are truncated; {retriever.num_split_documents} abstracts "
+          f"are scored by passages ({retriever.num_units} scoring units in total)")
+    print(f"Wrote {lines} results for {len(queries)} {split} claims to {output}")
+
+
+def _main_compare_long_abstracts(split: str, baseline: Path, runs: list[Path], raw_dir: Path,
+                                 output: Path | None, **kwargs) -> None:
+    from .dataset import SciFactDataset
+    from .long_abstracts import compare_runs, write_comparison
+
+    output = output or (Path("results") / "long-abstracts"
+                        / f"compare_{baseline.name.removesuffix('.trec')}.csv")
+    rows = compare_runs(baseline, runs, SciFactDataset(raw_dir), split)
+    write_comparison(rows, output)
+
+    print(f"nDCG@10 against {baseline.name}")
+    print(f"{'run':<34} {'subset':<23} {'n':>4} {'base':>6} {'run':>6} {'diff':>7} "
+          f"{'W/T/L':>10} {'p':>6}")
+    for r in rows:
+        wtl = f"{r['wins']}/{r['ties']}/{r['losses']}"
+        print(f"{r['run']:<34} {r['subset']:<23} {r['num_claims']:>4} {r['baseline_ndcg10']:>6.3f} "
+              f"{r['run_ndcg10']:>6.3f} {r['diff']:>+7.3f} {wtl:>10} {r['sign_test_p']:>6.3f}")
+    print(f"\nWrote {output}")
+
+
+def _main_sample_claim_labels(split: str, n: int, min_each: int, seed: int, raw_dir: Path,
+                              output: Path | None, **kwargs) -> None:
+    from .claim_types import label_claims, write_label_sample
+    from .dataset import SciFactDataset
+
+    output = output or Path("results") / "label-check" / f"claim_label_sample_{split}.csv"
+    dataset = SciFactDataset(raw_dir)
+    rows, _ = label_claims(dataset, split)
+    counts = write_label_sample(rows, dataset.claims[split], output, n=n, min_each=min_each,
+                                seed=seed)
+    print(f"Wrote {n} {split} claims to {output}")
+    for column, (positives, negatives) in counts.items():
+        print(f"  {column:<22} {positives:>3} positive {negatives:>3} negative")
+
+
+def _main_run_bm25(split: str, top_k: int, k1: float, b: float, index_dir: Path, raw_dir: Path,
+                   output: Path | None, **kwargs) -> None:
+    from datetime import datetime, timezone
+    from .dataset import SciFactDataset
+    from .retrieval.bm25 import BM25Retriever
+    from .runs import write_trec_run
+
+    output = output or Path("runs") / f"bm25-{split}.trec"
+    dataset = SciFactDataset(raw_dir)
+    queries = list(dataset.iter_queries(split))
+
+    with BM25Retriever(index_dir, dataset.abstracts, k1=k1, b=b) as retriever:
+        results = {q.query_id: retriever.search(q.text, top_k=top_k) for q in queries}
+
+    metadata = {
+        "run_tag": "bm25",
+        "split": split,
+        "top_k": top_k,
+        "num_queries": len(queries),
+        "k1": k1,
+        "b": b,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    lines = write_trec_run(results, output, run_tag="bm25", metadata=metadata)
+    print(f"Wrote {lines} results for {len(queries)} {split} claims to {output}")
+
+
+def _main_evaluate(split: str, runs: list[Path], raw_dir: Path, output_dir: Path,
+                   **kwargs) -> None:
+    from .dataset import SciFactDataset
+    from .evaluation import METRIC_NAMES, REQUIRED_DEPTH, evaluate_run, evaluation_qrels
+    from .evaluation import write_evaluations
+
+    qrels = evaluation_qrels(SciFactDataset(raw_dir), split)
+    evaluations = [evaluate_run(run, qrels, split) for run in runs]
+    summary_file, per_claim_file = write_evaluations(evaluations, split, output_dir)
+
+    width = max(len(e.run_name) for e in evaluations)
+    print(f"{'run':<{width}}  " + "  ".join(f"{name:>8}" for name in METRIC_NAMES))
+    for e in evaluations:
+        print(f"{e.run_name:<{width}}  "
+              + "  ".join(f"{e.summary[name]:>8.4f}" for name in METRIC_NAMES))
+        if e.depth < REQUIRED_DEPTH:
+            print(f"  warning: some claims have only {e.depth} results; R@100 is understated")
+    print(f"\n{len(qrels)} judged {split} claims. Wrote {summary_file} and {per_claim_file}")
+
+
+def _main_label_claims(split: str, raw_dir: Path, output: Path | None, **kwargs) -> None:
+    from .claim_types import label_claims, write_claim_types
+    from .dataset import SciFactDataset
+
+    output = output or Path("results") / f"claim_types_{split}.csv"
+    rows, cutoffs = label_claims(SciFactDataset(raw_dir), split)
+    count = write_claim_types(rows, cutoffs, output)
+
+    print(f"Wrote {count} {split} claims to {output}")
+    for column in ("low_overlap", "has_negation", "has_number", "has_acronym_or_symbol",
+                   "has_rare_term", "has_specialized_name"):
+        print(f"  {column:<22} {sum(getattr(r, column) for r in rows):>4}")
+    print(f"  {'short':<22} {sum(r.length_bucket == 'short' for r in rows):>4}")
+    print(f"  {'CONTRADICT':<22} {sum(r.label == 'CONTRADICT' for r in rows):>4}")
+
+
 ACTION_FUNCTIONS = MappingProxyType({
     "prepare": _main_prepare,
     "index-bm25": _main_index_bm25,
@@ -219,6 +415,12 @@ ACTION_FUNCTIONS = MappingProxyType({
     "index-dense": _main_index_dense,
     "search-dense": _main_search_dense,
     "run-dense": _main_run_dense,
+    "label-claims": _main_label_claims,
+    "run-bm25": _main_run_bm25,
+    "run-dense-split": _main_run_dense_split,
+    "compare-long-abstracts": _main_compare_long_abstracts,
+    "sample-claim-labels": _main_sample_claim_labels,
+    "evaluate": _main_evaluate,
 })
 
 

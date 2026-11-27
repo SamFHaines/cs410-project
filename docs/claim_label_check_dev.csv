@@ -1,0 +1,41 @@
+claim_id,claim,has_negation,has_number,has_acronym_or_symbol,has_rare_term,has_specialized_name,has_negation_correct,has_number_correct,has_acronym_or_symbol_correct,has_rare_term_correct,has_specialized_name_correct
+50,AIRE is expressed in some skin tumors.,False,False,True,False,True,True,True,True,True,True
+113,Angiotensin converting enzyme inhibitors are associated with increased risk for functional renal insufficiency.,False,False,False,False,False,True,True,True,True,False
+129,Articles published in open access format are less likely to be cited than traditional journals.,False,False,False,False,False,True,True,True,True,True
+142,Autologous transplantation of mesenchymal stem cells causes a higher rate of opportunistic infections than induction therapy with anti-interleukin-2 receptor antibodies.,False,False,True,False,True,True,True,True,True,True
+180,Blocking the interaction between TDP-43 and respiratory complex I proteins ND3 and ND6 leads to increased TDP-43-induced neuronal loss.,False,False,True,False,True,True,True,True,True,True
+208,CHEK2 is not associated with breast cancer.,True,False,True,False,True,True,True,True,True,True
+233,Cell autonomous sex determination in somatic cells does not occur in Galliformes.,True,False,False,False,False,True,True,True,False,False
+279,Commelina yellow mottle virus' (ComYMV) genome consists of 7489 baise pairs.,False,True,True,True,True,True,True,True,True,True
+327,Deletion of αvβ8 does not result in a spontaneous inflammatory phenotype.,True,False,True,False,True,True,True,True,True,True
+380,Enhanced early production of inflammatory chemokines improves viral control in the lung.,False,False,False,False,False,True,True,True,True,True
+415,Female carriers of the Apolipoprotein E4 (APOE4) allele have increased risk for dementia.,False,False,True,False,True,True,True,True,True,True
+431,FoxO3a activation in neuronal death is mediated by reactive oxygen species (ROS).,False,False,True,False,True,True,True,True,True,True
+521,High-sensitivity cardiac troponin T (HSCT-T) dosage may not be diagnostic if the onset of symptoms occurs less than 3 hours before acute myocardial injury (AMI).,True,True,True,True,True,True,True,True,True,True
+525,Histone demethylase recruitment and a transient decrease in histone methylation is necessary for ligand-dependent induction of transcription by nuclear receptors.,False,False,False,False,False,True,True,True,True,True
+613,Increased microtubule acetylation repairs LRRK2 Roc-COR domain mutation induced locomotor deficits.,False,False,True,True,True,True,True,True,False,True
+729,Lymphadenopathy is observed in knockin mouse lacking the SHP-2 MAPK pathway.,False,False,True,True,True,True,True,True,True,True
+742,Macrolides have no protective effect against myocardial infarction.,True,False,False,True,True,True,True,True,True,True
+743,Macrolides protect against myocardial infarction.,False,False,False,True,True,True,True,True,True,True
+744,Macropinocytosis contributes to a cell's supply of amino acids via the intracellular uptake of protein.,False,False,False,False,False,True,True,True,True,True
+839,Nanoparticles can be targeted against specific cell types by incorporating aptamers into lipid nanoparticles.,False,False,False,False,False,True,True,True,True,True
+879,Occupancy of ribosomes by IncRNAs do not make functional peptides.,True,False,True,True,True,True,True,True,True,True
+882,Omnivores produce less trimethylamine N-oxide from dietary I-carnitine than vegetarians.,False,False,False,True,True,True,True,True,True,True
+921,Participating in six months of physical activity improves cognitive functioning.,False,True,False,False,False,True,True,True,True,True
+936,Peroxynitrite is required for nitration of TCR/CD8.,False,False,True,True,True,True,True,True,True,True
+1019,Rapid phosphotransfer rates govern fidelity in two component systems,False,True,False,True,True,True,False,True,False,False
+1021,Rapid up-regulation and higher basal expression of interferon-induced genes reduce survival of granule cell neurons that are infected by West Nile virus.,False,False,False,False,False,True,True,True,True,False
+1089,Smc5/6 engagment drives the activation of SUMO E3 ligase Mms21 by ATP-dependent remolding.,False,False,True,False,True,True,True,True,True,True
+1107,Subcutaneous fat depots undergo extensive browning processes after cold exposure.,False,False,False,True,True,True,True,True,False,False
+1185,The US health care system can save up to $750 million if 7% of patients waiting for kidney transplants participate in the optimized national kidney paired donation program.,False,True,True,True,True,True,True,False,False,False
+1187,The YAP1 and TEAD complex tanslocates into the nucleus where it interacts with transcription factors and DNA-binding proteins that modulate target gene transcription.,False,False,True,True,True,True,True,True,True,True
+1216,The extracellular domain of TMEM27 is cleaved in human beta cells.,False,False,True,False,True,True,True,True,True,True
+1241,The myocardial lineage develops from cardiac progenitors of mesodermal origin.,False,False,False,False,False,True,True,True,True,True
+1262,The repair of Cas9-induced double strand breaks in human DNA is error-prone.,False,False,True,False,True,True,True,True,True,True
+1270,The risk of male prisoners harming themselves is ten times that of female prisoners.,False,True,False,False,False,True,True,True,True,True
+1303,Tirasemtiv has no effect on fast-twitch muscle.,True,False,False,True,True,True,True,True,False,True
+1335,UCB T cells maintain high TCR diversity after transplantation.,False,False,True,False,True,True,True,True,True,True
+1337,Ubiquitin ligase UBC13 generates a K63-linked polyubiquitin moiety at PCNA K164.,False,False,True,True,True,True,True,True,True,True
+1359,Varenicline monotherapy is more effective after 12 weeks of treatment compared to combination nicotine replacement therapies with varenicline or bupropion.,False,True,False,True,True,True,True,True,True,True
+1368,Vitamin D deficiency effects the term of delivery.,False,False,False,False,False,True,True,True,True,False
+1389,mTORC2 regulates intracellular cysteine levels through xCT inhibition.,False,False,True,False,True,True,True,True,True,True
