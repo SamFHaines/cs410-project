@@ -25,7 +25,6 @@ FUSION_SETTINGS = {
     "cc": {"cc_alpha": 0.75},
 }
 DEPTH = 100
-BGE_REVISION = "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
 
 
 class CandidateList:
@@ -62,7 +61,7 @@ def main():
         raise ValueError("Rebuild the BM25 index from the prepared SciFact collection.")
 
     config = get_encoder_config("bge-base")
-    model = SentenceTransformer(config.model_id, revision=BGE_REVISION, device="cpu")
+    model = SentenceTransformer(config.model_id, revision=config.revision, device="cpu")
     model.max_seq_length = config.max_seq_length
     dense_index = args.dense_index_root / config.name
     build_dense_index(collection, dense_index, config, model=model, show_progress=True)
@@ -110,7 +109,7 @@ def main():
             "num_queries": len(queries),
             "collection_sha256": collection_sha256,
             "bm25": {**BM25_SETTINGS, "pyserini_version": version("pyserini")},
-            "dense_model_revision": BGE_REVISION,
+            "dense_model_revision": config.revision,
             "query_device": dense.device,
             "query_batch_size": 32,
             "versions": library_versions(),

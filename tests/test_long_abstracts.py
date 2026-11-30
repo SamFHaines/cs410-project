@@ -308,8 +308,8 @@ def test_ablation_configs():
 
 def test_fingerprint_keys_unchanged():
     assert set(fingerprint(FAKE_CONFIG, "hash")) == {
-        "format_version", "texts_sha256", "name", "model_id", "max_seq_length", "dimension",
-        "query_prefix", "document_prefix", "normalize",
+        "format_version", "texts_sha256", "name", "model_id", "revision", "max_seq_length",
+        "dimension", "query_prefix", "document_prefix", "normalize",
     }
 
 
