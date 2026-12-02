@@ -13,15 +13,19 @@ for model in minilm bge-small bge-base e5-base pubmedbert; do
   done
 done
 
+bm25_train=""
+bm25_dev=""
 if [ "$SKIP_BM25" = 0 ]; then
   cli index-bm25
   for split in train dev; do
     cli run-bm25 --split "$split" --k1 1.5 --b 0.5
   done
-  cli evaluate --split train --runs runs/bm25-train.trec \
-    runs/dense-{bge-base,bge-small,e5-base,pubmedbert,minilm}-train.trec
-  cli evaluate --split dev --runs runs/bm25-dev.trec runs/dense-bge-base-dev.trec
+  bm25_train=runs/bm25-train.trec
+  bm25_dev=runs/bm25-dev.trec
 fi
+cli evaluate --split train --runs $bm25_train \
+  runs/dense-{bge-base,bge-small,e5-base,pubmedbert,minilm}-train.trec
+cli evaluate --split dev --runs $bm25_dev runs/dense-bge-base-dev.trec
 
 for split in train dev; do
   cli label-claims --split "$split"

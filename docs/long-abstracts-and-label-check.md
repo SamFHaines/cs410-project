@@ -96,27 +96,4 @@ Negation, numbers and acronyms are reliable. `has_rare_term` is the noisiest lab
 
 ## Reproducing
 
-```bash
-# Long abstracts (repeat for bge-small); window chosen on train
-for mode in long all; do for w in 3 5; do
-  python3 -m scifact_search.cli run-dense-split --model bge-base --split train --mode $mode --window $w --device cpu
-done; done
-python3 -m scifact_search.cli run-dense-split --model bge-base --split train --mode long-head --window 3 --device cpu
-for mode in long long-head all; do
-  python3 -m scifact_search.cli run-dense-split --model bge-base --split dev --mode $mode --window 3 --device cpu
-done
-python3 -m scifact_search.cli compare-long-abstracts --split dev --baseline runs/dense-bge-base-dev.trec \
-  --runs runs/dense-bge-base-{long-head,long,all}-w3-dev.trec
-python3 -m scifact_search.cli compare-long-abstracts --split dev --baseline runs/dense-bge-base-long-head-w3-dev.trec \
-  --runs runs/dense-bge-base-long-w3-dev.trec
-
-# Prefix check
-for m in bge-base-noprefix e5-base e5-base-noqueryprefix e5-base-noprefix; do
-  python3 -m scifact_search.cli run-dense --model $m --split dev --device cpu
-done
-python3 -m scifact_search.cli evaluate --split dev --output-dir results/label-check \
-  --runs runs/dense-{bge-base,bge-base-noprefix,e5-base,e5-base-noqueryprefix,e5-base-noprefix}-dev.trec
-
-# Claim-type label sample for the hand check
-python3 -m scifact_search.cli sample-claim-labels --split dev
-```
+`scripts/reproduce_dense.sh` regenerates every run and table in this document. See `docs/dense-retrieval.md` for the steps and settings.

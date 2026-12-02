@@ -64,7 +64,9 @@ Retrievers implement `Retriever.search(query, top_k=10)`, returning ranked `Sear
 
 ## Dense retrieval
 
-Run `prepare` first. Model names are the keys of `ENCODER_CONFIGS` in `retrieval/encoders.py`: `minilm`, `bge-small`, `bge-base`, `e5-base`, `pubmedbert`.
+Run `prepare` first. Model names are the keys of `ENCODER_CONFIGS` in `retrieval/encoders.py`: `minilm`, `bge-small`, `bge-base`, `e5-base`, `pubmedbert`. Each model is pinned to a Hugging Face commit there.
+
+Models, settings, and how to regenerate every dense number (`scripts/reproduce_dense.sh`) are documented in `docs/dense-retrieval.md`.
 
 ```bash
 python3 -m scifact_search.cli index-dense --model bge-base            # embed the corpus (once per model)
@@ -72,11 +74,11 @@ python3 -m scifact_search.cli search-dense --model bge-base --query "..."
 python3 -m scifact_search.cli run-dense --model bge-base --split dev  # writes runs/dense-bge-base-dev.trec
 ```
 
-- **Index:** `indexes/dense/<model>/` holds `embeddings.npy`, `doc_ids.json` (row to doc ID) and `dense-index.json`. The index is rebuilt automatically when the model settings (model ID, max length, prefixes, normalization) or the document text change. `--force` rebuilds it unconditionally.
+- **Index:** `indexes/dense/<model>/` holds `embeddings.npy`, `doc_ids.json` (row to doc ID) and `dense-index.json`. The index is rebuilt automatically when the model settings (model ID, revision, max length, prefixes, normalization) or the document text change. `--force` rebuilds it unconditionally.
 - **Text:** documents are the `contents` field of the prepared corpus, the same text BM25 indexes. Query and document prefixes come from the model's config and are always passed explicitly.
 - **Scores:** a dot product, which is cosine similarity for every model except `pubmedbert` (trained for raw dot product). Ties are broken by doc ID descending, the same as `trec_eval`.
 - **Run files:** TREC format (`qid Q0 docid rank score tag`), top 100 per claim by default, for every claim in the split. `<run>.trec.json` records the model settings, device and library versions. `runs/` is not committed.
-- **Reproducibility:** the device is chosen automatically (CUDA, then Apple Silicon, then CPU). Different devices give slightly different scores, so for numbers we report, build the index with `index-dense --model <m> --device cpu --force` and pass `--device cpu` to `run-dense`. The device is recorded but is not part of the fingerprint, so changing it alone does not trigger a rebuild. Model weights are not pinned to a Hugging Face revision either; if a model is updated upstream, rebuild with `--force`.
+- **Reproducibility:** the device is chosen automatically (CUDA, then Apple Silicon, then CPU). Different devices give slightly different scores, so for numbers we report, build the index with `index-dense --model <m> --device cpu --force` and pass `--device cpu` to `run-dense`. The device is recorded but is not part of the fingerprint, so changing it alone does not trigger a rebuild; use `--force` after switching devices. For the library versions behind our numbers, install with `-c constraints.txt`.
 
 From Python, for example in the hybrid method:
 
@@ -197,7 +199,7 @@ The ablation models `bge-base-noprefix`, `e5-base-noprefix` and `e5-base-noquery
 
 `sample-claim-labels` draws a stratified sample of claims for checking the claim-type labels by hand.
 
-Results and reproduction commands: `docs/long-abstracts-and-label-check.md`.
+Results: `docs/long-abstracts-and-label-check.md`. Reproduction: `docs/dense-retrieval.md`.
 
 ## Claim-type labels
 
