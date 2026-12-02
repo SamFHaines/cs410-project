@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Retrieval Lab</title>
-  <link rel="stylesheet" href="style.css" />
-  <script src="script.js" defer></script>
+  <title>SciFact Retrieval Lab</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script src="/script.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -13,24 +13,24 @@
       <div class="brand-mark">R</div>
       <div>
         <h1>Retrieval Comparison Project</h1>
-        <p>Text information retrieval comparison</p>
+        <p>SciFact text retrieval comparison</p>
       </div>
     </div>
-    <span class="prototype-tag"></span>
+    <span id="connection-status" class="prototype-tag">CONNECTING…</span>
   </header>
 
   <main class="page">
     <section class="intro">
       <p class="eyebrow">RESEARCH WORKSPACE</p>
       <h2>Explore retrieval methods</h2>
-      <p>Run a query, inspect ranked passages, and compare retrieval performance.</p>
+      <p>Search the SciFact corpus, inspect ranked abstracts, and compare retrieval methods.</p>
     </section>
 
     <nav class="method-tabs" aria-label="Retrieval methods">
       <button class="method-tab active" data-method="bm25" aria-pressed="true">Keyword / BM25</button>
+      <button class="method-tab" data-method="qld" aria-pressed="false">QLD</button>
       <button class="method-tab" data-method="dense" aria-pressed="false">Dense Vector</button>
       <button class="method-tab" data-method="hybrid" aria-pressed="false">Hybrid Search</button>
-      <button class="method-tab" data-method="rerank" aria-pressed="false">Reranking</button>
     </nav>
 
     <section class="panel search-panel">
@@ -43,12 +43,12 @@
       </div>
       <form id="search-form" class="search-form">
         <label class="sr-only" for="search-input">Search query</label>
-        <input id="search-input" type="search" placeholder="Try “semantic search” or “BM25”" autocomplete="off" />
-        <button type="submit" class="primary-button">Search <span aria-hidden="true">→</span></button>
+        <input id="search-input" type="search" placeholder="Enter a scientific claim or search query…" autocomplete="off" required />
+        <button id="search-button" type="submit" class="primary-button">Search <span aria-hidden="true">→</span></button>
       </form>
       <div class="search-options">
-        <span>Dataset: <strong>Sample documents</strong></span>
-        <span id="result-count">3 results</span>
+        <span>Dataset: <strong>SciFact</strong></span>
+        <span id="result-count">Enter a query to begin</span>
       </div>
     </section>
 
@@ -58,10 +58,11 @@
           <p class="eyebrow">RETRIEVAL OUTPUT</p>
           <h3>Ranked results</h3>
         </div>
-        <span class="muted small">Sorted by relevance score</span>
+        <span id="latency-label" class="muted small">Actual retriever scores</span>
       </div>
       <div id="results-list" class="results-list" aria-live="polite"></div>
-      <p id="empty-state" class="empty-state hidden">No sample documents matched that query. Try another term.</p>
+      <p id="empty-state" class="empty-state hidden">No documents were returned for this query.</p>
+      <p id="error-state" class="empty-state error-state hidden" role="alert"></p>
     </section>
 
     <section class="metrics-section">
@@ -70,37 +71,15 @@
           <p class="eyebrow">EVALUATION</p>
           <h3>Performance overview</h3>
         </div>
-        <span class="sample-note"></span>
+        <span class="sample-note">Evaluation metrics not implemented yet</span>
       </div>
-      <div id="metric-cards" class="metric-grid"></div>
-
-      <div class="panel comparison-panel">
-        <div class="section-heading">
-          <div>
-            <h3>Compare methods</h3>
-            <p class="muted small">Example values only — replace with your evaluation output.</p>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Method</th>
-                <th scope="col">Precision@10</th>
-                <th scope="col">Recall@10</th>
-                <th scope="col">NDCG@10</th>
-                <th scope="col">MRR</th>
-                <th scope="col">Latency</th>
-              </tr>
-            </thead>
-            <tbody id="comparison-body"></tbody>
-          </table>
-        </div>
+      <div class="panel evaluation-placeholder">
+        <h4>Benchmark calculations will be added later</h4>
+        <p>Precision, Recall, NDCG, and MRR are intentionally omitted for now. Search results above are live outputs from the selected retriever, not sample data.</p>
       </div>
     </section>
 
     <footer>
-      
     </footer>
   </main>
 </body>
