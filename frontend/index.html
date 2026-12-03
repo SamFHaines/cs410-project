@@ -6,6 +6,7 @@
   <title>SciFact Retrieval Lab</title>
   <link rel="stylesheet" href="/style.css" />
   <script src="/script.js" defer></script>
+  <script src="/fact-check.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -45,11 +46,13 @@
         <label class="sr-only" for="search-input">Search query</label>
         <input id="search-input" type="search" placeholder="Enter a scientific claim or search query…" autocomplete="off" required />
         <button id="search-button" type="submit" class="primary-button">Search <span aria-hidden="true">→</span></button>
+        <button id="fact-check-button" type="button" class="secondary-button" disabled>Fact-check</button>
       </form>
       <div class="search-options">
         <span>Dataset: <strong>SciFact</strong></span>
         <span id="result-count">Enter a query to begin</span>
       </div>
+      <p id="fact-check-note" class="fact-check-note hidden"></p>
     </section>
 
     <section class="results-section">

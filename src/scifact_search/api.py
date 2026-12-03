@@ -9,7 +9,9 @@ import os
 import threading
 import time
 from contextlib import asynccontextmanager
+from functools import cache
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
@@ -25,12 +27,20 @@ DENSE_INDEX_ROOT = Path(os.environ.get("SCIFACT_DENSE_INDEX", PROJECT_ROOT / "in
 DENSE_MODEL_NAME = os.environ.get("SCIFACT_DENSE_MODEL", "bge-small")
 DENSE_DEVICE = os.environ.get("SCIFACT_DENSE_DEVICE", "cpu")
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
+LLM_MODEL = os.environ.get("SCIFACT_LLM_MODEL", "gpt-6.1-terra")
+LLM_EFFORT = os.environ.get("SCIFACT_LLM_EFFORT", "low")
 
 
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     method: Literal["bm25", "qld", "dense", "hybrid"] = "bm25"
     top_k: int = Field(default=10, ge=1, le=100)
+
+
+class VerifyRequest(BaseModel):
+    claim: str = Field(min_length=1, max_length=2000)
+    method: Literal["bm25", "qld", "dense", "hybrid"] = "bm25"
+    top_k: int = Field(default=3, ge=1, le=5)
 
 
 state: dict = {
@@ -43,6 +53,22 @@ state: dict = {
 }
 retriever_lock = threading.RLock()
 dense_init_lock = threading.Lock()
+verify_lock = threading.Lock()
+
+
+def _openai_key() -> str | None:
+    if os.environ.get("OPENAI_API_KEY"):
+        return os.environ["OPENAI_API_KEY"]
+    from dotenv import dotenv_values
+
+    return dotenv_values(PROJECT_ROOT / ".env").get("OPENAI_API_KEY")
+
+
+@cache
+def _openai_client(key: str):
+    from openai import OpenAI
+
+    return OpenAI(api_key=key, base_url="https://api.openai.com/v1", timeout=120, max_retries=0)
 
 
 def _initialize() -> None:
@@ -146,6 +172,7 @@ def get_status():
         },
         "dense_model": DENSE_MODEL_NAME,
         "dense_device": DENSE_DEVICE,
+        "fact_check": {"configured": bool(_openai_key()), "model": LLM_MODEL},
         "errors": state["errors"],
     }
 
@@ -179,6 +206,56 @@ def search(request: SearchRequest):
             }
             for rank, hit in enumerate(hits, start=1)
         ],
+    }
+
+
+@app.post("/api/verify")
+def verify(request: VerifyRequest):
+    claim = request.claim.strip()
+    if not claim:
+        raise HTTPException(status_code=422, detail="Enter a non-empty claim.")
+    key = _openai_key()
+    if not key:
+        raise HTTPException(
+            status_code=503,
+            detail="Fact checking needs OPENAI_API_KEY in the environment or the project's .env file.",
+        )
+    if not verify_lock.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="A fact check is already running. Try again when it finishes.")
+    try:
+        from openai import OpenAIError
+
+        from .llm_fact_check import verify_claim
+
+        started = time.perf_counter()
+        try:
+            retriever = _get_retriever(request.method)
+            with retriever_lock:
+                hits = retriever.search(claim, top_k=request.top_k)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"{type(exc).__name__}: {exc}") from exc
+        try:
+            result = verify_claim(
+                claim,
+                SimpleNamespace(search=lambda query, top_k: hits),
+                _openai_client(key),
+                LLM_MODEL,
+                top_k=request.top_k,
+                effort=LLM_EFFORT,
+            )
+        except OpenAIError as exc:
+            status = getattr(exc, "status_code", None)
+            raise HTTPException(
+                status_code=502,
+                detail=f"The OpenAI request failed: {type(exc).__name__}" + (f" (HTTP {status})" if status else ""),
+            ) from None
+    finally:
+        verify_lock.release()
+    return {
+        **result,
+        "method": request.method,
+        "model": LLM_MODEL,
+        "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
     }
 
 

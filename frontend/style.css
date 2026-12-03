@@ -233,3 +233,27 @@ footer {
 .evaluation-placeholder { padding: 22px 24px; }
 .evaluation-placeholder h4 { margin: 0 0 6px; font-size: 15px; }
 .evaluation-placeholder p { margin: 0; color: var(--muted); font-size: 13px; }
+
+.secondary-button {
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 0 17px;
+  color: var(--accent-dark);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.secondary-button:hover:not(:disabled) { background: #e0e7ff; }
+.secondary-button:disabled { opacity: .55; cursor: not-allowed; }
+.fact-check-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+.fact-check-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.stance-badge { flex: 0 0 auto; border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 800; }
+.stance-support { color: #0f6b3d; background: #e3f6ec; }
+.stance-contradict { color: #9b2c2c; background: #fde8e8; }
+.stance-nei { color: #596579; background: #eef0f5; }
+.stance-error { color: #8b5e18; background: #fff6df; }
+.fact-check-explanation { margin: 0 0 10px; font-size: 13px; line-height: 1.6; }
+.fact-check-error { color: #8b5e18; }
+.evidence-sentence { color: var(--text); background: #fff1b8; border-radius: 3px; padding: 1px 2px; }
+@media (max-width: 600px) {
+  .secondary-button { padding: 12px; }
+}
