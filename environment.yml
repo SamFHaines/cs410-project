@@ -1,0 +1,13 @@
+name: scientific-evidence-retrieval
+channels:
+  - conda-forge
+dependencies:
+  - python=3.15
+  - openjdk=25
+  - onnxruntime>=1.23
+  - pyjnius>=1.7
+  - pytorch=2.15
+  - scikit-learn
+  - pip
+  - pip:
+      - "-e .[bm25]"
