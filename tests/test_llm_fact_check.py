@@ -14,6 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import httpx
 import pytest
 from openai import AuthenticationError, OpenAI, OpenAIError
 from pydantic import ValidationError
@@ -240,7 +241,8 @@ def test_no_hits_and_retrieval_failure_make_no_model_calls():
 def test_authentication_error_stops_after_first_hit(abstracts):
     retriever, client = Mock(spec=Retriever), Mock()
     retriever.search.return_value = [SearchHit(abstracts[k], 0.5) for k in ("1", "2")]
-    response = Mock(status_code=401, headers={})
+    request = httpx.Request("POST", "https://example.test/v1/responses")
+    response = httpx.Response(401, request=request)
     client.responses.parse.side_effect = AuthenticationError(
         "unauthorized", response=response, body=None
     )

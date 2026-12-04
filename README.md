@@ -8,7 +8,7 @@
 
 Scientific literature contains a large amount of information that can be difficult to retrieve using traditional keyword-based search. In particular, a scientific claim may use terminology that differs from the terminology used in relevant evidence, making purely lexical retrieval methods less effective. This project compares approaches for retrieving scientific evidence relevant to a given claim.
 
-The SciFact benchmark contains scientific claims, abstracts, and expert relevance judgments. We compare lexical retrieval with BM25 and query likelihood with Dirichlet smoothing (QLD), dense retrieval with pretrained models, and hybrid retrieval using reciprocal rank fusion and convex combination. [SciFact benchmark](https://github.com/allenai/scifact)
+The [SciFact benchmark](https://github.com/allenai/scifact) contains scientific claims, abstracts, and expert relevance judgments. We compare lexical retrieval with BM25 and query likelihood with Dirichlet smoothing (QLD), dense retrieval with pretrained models, and hybrid retrieval using reciprocal rank fusion and convex combination.
 
 We evaluate retrieval effectiveness using standard information-retrieval metrics such as nDCG@10, MAP@10, and Recall@10, along with additional metrics where appropriate. We analyze cases where different retrieval approaches succeed or fail to understand their strengths and limitations. Finally, we develop a lightweight interactive demonstration that allows users to enter a scientific claim and inspect the retrieved evidence, while keeping the primary evaluation independent and reproducible.
 
@@ -23,6 +23,8 @@ conda env create -f environment.yml
 conda activate scientific-evidence-retrieval
 ```
 
+If conda activate asks you to initialize Conda, run conda init zsh for zsh or conda init bash for Bash. Open a new terminal, return to the repository root, and retry conda activate scientific-evidence-retrieval.
+
 ### Load and index the dataset
 
 From the repository root, run these one-time setup commands in the activated environment.
@@ -33,6 +35,8 @@ python3 -m scifact_search.cli index-bm25
 ```
 
 `prepare` reads the bundled SciFact files in `data/raw/scifact/` and writes the collection, queries, and available relevance judgments to `data/prepared/scifact/`. `index-bm25` builds the Lucene index shared by BM25 and QLD in `indexes/bm25/`.
+
+Pyserini may need access to `raw.githubusercontent.com` during indexing. If the build fails, inspect `indexes/bm25/indexing.log`. After resolving the cause, move the incomplete `indexes/bm25/` directory aside to preserve the log, then rerun `python3 -m scifact_search.cli index-bm25` to rebuild at the standard path.
 
 ### Run your first search
 

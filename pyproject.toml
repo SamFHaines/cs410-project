@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = ["numpy", "sentence-transformers>=6.1", "ir_measures==0.4.3"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "httpx"]
 bm25 = ["pyserini==2.4.0"]
 
 [tool.setuptools.packages.find]
