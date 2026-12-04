@@ -112,3 +112,13 @@ python3 -m scifact_search.cli evaluate --split dev \
 ```
 
 The evaluation prints a comparison across 188 judged development claims and saves the results in `results/hybrid-comparison/`.
+
+### Analyze the hybrid results
+
+From the repository root, generate the claim-type labels for the development split.
+
+```bash
+python3 -m scifact_search.cli label-claims --split dev
+```
+
+The command writes `results/claim_types_dev.csv`. The [hybrid analysis notebook](docs/analyze_hybrid.ipynb) joins those labels with `results/hybrid-comparison/per_claim_dev.csv`. Run the notebook with the repository root as the kernel's working directory.

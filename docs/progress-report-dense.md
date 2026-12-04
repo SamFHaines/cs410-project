@@ -62,7 +62,9 @@ The number and negation groups have only 17 claims each, so we do not draw concl
 ```bash
 python3 -m scifact_search.cli index-dense --model bge-base --device cpu
 python3 -m scifact_search.cli run-dense --model bge-base --split dev --device cpu
-python3 -m scifact_search.cli run-bm25 --split dev --k1 1.5 --b 0.5
-python3 -m scifact_search.cli evaluate --split dev --runs runs/bm25-dev.trec runs/dense-bge-base-dev.trec
+python3 -m scifact_search.cli run-bm25 --split dev --k1 1.5 --b 0.5 \
+  --output runs/bm25-tuned-dev.trec
+python3 -m scifact_search.cli evaluate --split dev \
+  --runs runs/bm25-tuned-dev.trec runs/dense-bge-base-dev.trec
 python3 -m scifact_search.cli label-claims --split dev
 ```
