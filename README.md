@@ -170,3 +170,64 @@ At `cc_alpha=0` or `cc_alpha=1`, documents from the zero-weight retriever remain
 
 SUPPORT and CONTRADICT documents both receive relevance `1`. For each claim, an abstract receives one relevance judgment, regardless of how many evidence sentence sets it contains. (We can change this if we want.)
 
+## Evaluating run files
+
+```bash
+python3 -m scifact_search.cli run-bm25 --split dev --k1 1.5 --b 0.5   # writes runs/bm25-dev.trec
+python3 -m scifact_search.cli evaluate --split dev --runs runs/bm25-dev.trec runs/dense-bge-base-dev.trec
+```
+
+`evaluate` scores each run with `ir_measures` on nDCG@10, AP@10 (MAP@10 when averaged), R@10, P@10 and R@100, over the judged claims only (188 on dev, 505 on train). A judged claim missing from a run scores 0. It writes `results/metrics_<split>.csv` (one row per run) and `results/per_claim_<split>.csv` (one row per claim and run, joinable to the claim-type labels on `claim_id`). R@100 needs at least 100 results per claim, so `evaluate` warns when a run is shallower. Most claims have one relevant abstract, so P@10 is at most about 0.1.
+
+BM25's `k1=1.5, b=0.5` and the `bge-base` model were chosen on train in `src/optimizer.ipynb`; report dev numbers from those settings only.
+
+## Long abstracts and prefix ablations
+
+`run-dense-split` scores each abstract by its best passage, where a passage is the title plus a group of `--window` consecutive sentences. `--mode long` splits only the abstracts the model would truncate. `--mode long-head` is a control that splits only the part of those abstracts the model already sees. `--mode all` splits every abstract. Passage embeddings are saved under `indexes/dense-passages/<model>/`, and the run's `.json` file records which abstracts are truncated and where.
+
+```bash
+python3 -m scifact_search.cli run-dense-split --model bge-base --split dev --mode long --window 3
+python3 -m scifact_search.cli compare-long-abstracts --split dev --baseline runs/dense-bge-base-dev.trec \
+  --runs runs/dense-bge-base-long-w3-dev.trec
+```
+
+`compare-long-abstracts` compares per-claim nDCG@10 with a baseline run on subsets of claims, for example claims whose evidence lies past the cut. It reports wins, ties and losses, and an exact sign test.
+
+The ablation models `bge-base-noprefix`, `e5-base-noprefix` and `e5-base-noqueryprefix` drop the models' query and passage prefixes. They work with `run-dense` but are not candidates for the main comparison.
+
+`sample-claim-labels` draws a stratified sample of claims for checking the claim-type labels by hand.
+
+Results and reproduction commands: `docs/long-abstracts-and-label-check.md`.
+
+## Claim-type labels
+
+For failure analysis, each evaluable claim (one with at least one relevant abstract) is labelled by type, so per-claim scores from any method can be compared by claim type.
+
+```bash
+python3 -m scifact_search.cli label-claims --split dev   # writes results/claim_types_dev.csv
+```
+
+The CSV has one row per claim, sorted by numeric ID. Join it to per-claim scores on `claim_id`, and read it with `pd.read_csv(path, dtype={"claim_id": str})` so the IDs match the string query IDs used by `ir_measures`. A `.json` file next to it records the medians and the rare-term threshold. `results/` is not committed; rerun the command after changing any rule.
+
+| Column | Rule |
+|---|---|
+| `word_overlap` | Fraction of the claim's content words found in the title + abstract of its best-matching relevant abstract, rounded to 4 decimals. Content words are lowercased alphanumeric tokens (Greek letters included), minus stopwords and single letters |
+| `low_overlap` | `word_overlap` is at or below the split's median |
+| `has_negation` | Contains `not`, `no`, `never`, `neither`, `nor`, `none`, `without`, `cannot` or `n't`, in lowercase or with a leading capital (so "NO", nitric oxide, does not count) |
+| `has_number` | A figure: a token starting with a digit (`10%`, `400mg`, `1,000`, `1/2000`) or a spelled-out quantity (`six`, `ten`, `million`, `twice`, `2-fold`). Not digits inside names (`APOE4`, `IL-6`, `Arp2/3`), chemical positions (`3-kinase`) or `type 1` |
+| `has_acronym_or_symbol` | A token has two or more capitals (`DNA`, `mRNA`, `CRP`), a letter followed by a digit (`BRCA1`, `IL-6`, `p53`) or a Greek letter (`TNF-α`) |
+| `has_rare_term` | A content word of 4+ letters appears in 1 to 5 corpus abstracts. This catches drug, chemical and organism names without capitals or digits (`varenicline`, `clostridium`) |
+| `has_specialized_name` | `has_acronym_or_symbol` or `has_rare_term` |
+| `claim_length` / `length_bucket` | Word count; `short` if at or below the split's median, otherwise `long` |
+| `label` | `SUPPORT` or `CONTRADICT` from the answer key (no claim mixes both) |
+| `num_relevant` | Number of relevant abstracts |
+
+The rules are heuristics, and spot checks of dev show these known errors:
+- **Numbers:** the main remaining false positive is a name followed by a separate digit (`MEK 1/2`, `BRCA 1`, `T helper 2`, `Ptdlns(3,4)P 2`), plus "two component systems". Figures directly inside parentheses, such as `(10%)`, are not counted.
+- **Acronyms and symbols:** Roman numerals (`type II`) and country codes (`UK`) are included.
+- **Rare terms:** about a third of dev flags are ordinary but rare words or inflections (`cleave`, `strata`, `repairs`, `uninvolved`), and names that appear in no abstract at all (`tirasemtiv`) are not flagged. Because of that noise, `has_specialized_name` covers two-thirds of dev claims, so prefer the two component columns when comparing methods.
+- **Negation:** negation built into a word (`unrelated`, `incapable`) is missed.
+- **Overlap:** exact words without stemming, so "reduce" does not match "reduces".
+
+Counts on dev (188 claims) are: 98 low overlap, 17 negation, 17 numbers, 97 acronyms or symbols, 65 rare terms, 126 specialized names, 101 short and 64 contradict.
+

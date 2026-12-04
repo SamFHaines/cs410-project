@@ -175,8 +175,20 @@ def build_dense_index(collection_file: Path, index_dir: Path, config: EncoderCon
                       batch_size: int = 32, force: bool = False,
                       show_progress: bool = False) -> tuple[Path, bool]:
     """Return (index_dir, rebuilt). Does nothing if the existing index is current."""
+    return build_embeddings_index(read_collection(collection_file), index_dir, config,
+                                  model=model, device=device, batch_size=batch_size,
+                                  force=force, show_progress=show_progress)
+
+
+def build_embeddings_index(documents: list[tuple[str, str]], index_dir: Path,
+                           config: EncoderConfig, *, model: Encoder | None = None,
+                           device: str | None = None, batch_size: int = 32,
+                           force: bool = False, show_progress: bool = False) -> tuple[Path, bool]:
     index_dir = Path(index_dir).resolve()
-    documents = read_collection(collection_file)
+    if not documents:
+        raise ValueError("Cannot build an index from no documents.")
+    if len({doc_id for doc_id, _ in documents}) != len(documents):
+        raise ValueError("Document ids must be unique.")
     expected = fingerprint(config, texts_sha256(documents))
 
     if not force and _status(index_dir, expected) == "current":

@@ -22,6 +22,18 @@ def _check_top_k(top_k: int) -> None:
         raise ValueError("top_k out of range")
 
 
+def tie_ranks(doc_ids: Sequence[str]) -> np.ndarray:
+    string_order = sorted(range(len(doc_ids)), key=lambda row: doc_ids[row])
+    ranks = np.empty(len(doc_ids), dtype=np.int64)
+    ranks[string_order] = np.arange(len(doc_ids))
+    return ranks
+
+
+def rank_rows(scores: np.ndarray, tie_rank: np.ndarray, k: int) -> np.ndarray:
+    # Ties are broken by doc id descending (string order), as trec_eval does.
+    return np.lexsort((-tie_rank, -scores))[:k]
+
+
 class DenseRetriever(Retriever):
 
     def __init__(self, index_dir: Path, abstracts: Mapping[str, Abstract], *,
@@ -53,10 +65,7 @@ class DenseRetriever(Retriever):
         self._manifest = manifest
         self._rows = {doc_id: row for row, doc_id in enumerate(doc_ids)}
         self._embeddings = embeddings.astype(np.float64)
-        # Ties are broken by doc id descending (string order), as trec_eval does.
-        string_order = sorted(range(len(doc_ids)), key=lambda row: doc_ids[row])
-        self._tie_rank = np.empty(len(doc_ids), dtype=np.int64)
-        self._tie_rank[string_order] = np.arange(len(doc_ids))
+        self._tie_rank = tie_ranks(doc_ids)
         self._query_cache: dict[str, np.ndarray] = {}
         self._closed = False
         self._model = model if model is not None else load_encoder(config, device)
@@ -80,7 +89,7 @@ class DenseRetriever(Retriever):
                 results.append([])
                 continue
             scores = self._scores(query)
-            order = np.lexsort((-self._tie_rank, -scores))[:k]
+            order = rank_rows(scores, self._tie_rank, k)
             results.append([
                 SearchHit(abstract=self._abstracts[self._doc_ids[row]], score=float(scores[row]))
                 for row in order
@@ -99,6 +108,17 @@ class DenseRetriever(Retriever):
         self._encode_queries([query], batch_size=1)
         scores = self._scores(query)
         return {doc_id: float(scores[self._rows[doc_id]]) for doc_id in doc_ids}
+
+    def query_embedding(self, query: str, batch_size: int = 32) -> np.ndarray:
+        self._check_open()
+        if not query.strip():
+            raise ValueError("Cannot embed a blank query.")
+        self._encode_queries([query], batch_size)
+        return self._query_cache[query]
+
+    def encode_queries(self, queries: Sequence[str], batch_size: int = 32) -> None:
+        self._check_open()
+        self._encode_queries(queries, batch_size)
 
     def _encode_queries(self, queries: Sequence[str], batch_size: int) -> None:
         pending = list(dict.fromkeys(
@@ -126,6 +146,18 @@ class DenseRetriever(Retriever):
     @property
     def num_documents(self) -> int:
         return len(self._doc_ids)
+
+    @property
+    def doc_ids(self) -> tuple[str, ...]:
+        return tuple(self._doc_ids)
+
+    @property
+    def document_embeddings(self) -> np.ndarray:
+        return self._embeddings
+
+    @property
+    def model(self) -> Encoder:
+        return self._model
 
     @property
     def config(self) -> EncoderConfig:
