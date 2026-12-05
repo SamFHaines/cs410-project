@@ -26,6 +26,13 @@ DENSE_MODEL_NAME = os.environ.get("SCIFACT_DENSE_MODEL", "bge-small")
 DENSE_DEVICE = os.environ.get("SCIFACT_DENSE_DEVICE", "cpu")
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 
+# Fixed, judged SciFact dev claims used by the Performance Overview.
+BENCHMARK_TOPICS = {
+    "vitamin": {"label": "Vitamin", "claim_id": "1368"},
+    "cancer": {"label": "Cancer", "claim_id": "179"},
+    "diabetes": {"label": "Diabetes", "claim_id": "1029"},
+}
+BENCHMARK_METHODS = ("bm25", "qld", "dense", "hybrid")
 
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
@@ -179,6 +186,64 @@ def search(request: SearchRequest):
             }
             for rank, hit in enumerate(hits, start=1)
         ],
+    }
+
+@app.get("/api/benchmark/{topic}")
+def benchmark(topic: str):
+    """Evaluate all four retrievers against one fixed, judged SciFact dev claim."""
+    topic_key = topic.strip().casefold()
+    topic_config = BENCHMARK_TOPICS.get(topic_key)
+    if topic_config is None:
+        raise HTTPException(404, detail=f"Unknown benchmark topic: {topic}")
+
+    dataset = state["dataset"]
+    if dataset is None:
+        raise HTTPException(503, detail=state["errors"].get("dataset", "SciFact dataset did not load."))
+
+    claim_id = topic_config["claim_id"]
+    claim = dataset.claims["dev"].get(claim_id)
+    if claim is None:
+        raise HTTPException(500, detail=f"Benchmark claim {claim_id} is missing from the dev split.")
+
+    qrels = dataset.qrels("dev").get(claim_id, {})
+    if not qrels:
+        raise HTTPException(500, detail=f"Benchmark claim {claim_id} has no relevance judgments.")
+
+    # Reuse the metric definitions already used by the project's evaluation module.
+    from .evaluation import METRICS, METRIC_NAMES
+    import ir_measures
+
+    method_results = {}
+    for method in BENCHMARK_METHODS:
+        try:
+            retriever = _get_retriever(method)
+            started = time.perf_counter()
+            with retriever_lock:
+                hits = retriever.search(claim.text, top_k=100)
+            elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+
+            run = {claim_id: {hit.abstract.doc_id: float(hit.score) for hit in hits}}
+            qrels_for_claim = {claim_id: dict(qrels)}
+            metrics = dict.fromkeys(METRIC_NAMES, 0.0)
+            for result in ir_measures.iter_calc(METRICS, qrels_for_claim, run):
+                metrics[str(result.measure)] = float(result.value)
+
+            method_results[method] = {
+                "metrics": metrics,
+                "returned": len(hits),
+                "elapsed_ms": elapsed_ms,
+            }
+        except Exception as exc:
+            # Keep other methods visible if one index/model is unavailable.
+            method_results[method] = {"error": f"{type(exc).__name__}: {exc}"}
+
+    return {
+        "topic": topic_config["label"],
+        "claim_id": claim_id,
+        "claim_text": claim.text,
+        "split": "dev",
+        "relevant_documents": len(qrels),
+        "methods": method_results,
     }
 
 

@@ -135,3 +135,119 @@ searchForm.addEventListener("submit", (event) => {
   runSearch(searchInput.value);
 });
 checkApiStatus();
+
+// Fixed-claim Performance Overview
+const benchmarkMethods = {
+  bm25: "Keyword / BM25",
+  qld: "QLD",
+  dense: "Dense Vector",
+  hybrid: "Hybrid Search"
+};
+const benchmarkMetricDefinitions = [
+  { key: "nDCG@10", label: "nDCG@10", note: "Ranking quality" },
+  { key: "AP@10", label: "AP@10", note: "Average precision" },
+  { key: "P@10", label: "P@10", note: "Precision at 10" },
+  { key: "R@10", label: "R@10", note: "Recall at 10" },
+  { key: "R@100", label: "R@100", note: "Recall at 100" }
+];
+let activeBenchmarkTopic = "vitamin";
+const benchmarkTopicButtons = document.querySelectorAll(".benchmark-topic");
+const benchmarkStatus = document.querySelector("#benchmark-status");
+const benchmarkTopicLabel = document.querySelector("#benchmark-topic-label");
+const benchmarkClaimId = document.querySelector("#benchmark-claim-id");
+const benchmarkClaimText = document.querySelector("#benchmark-claim-text");
+const benchmarkSplitNote = document.querySelector("#benchmark-split-note");
+const benchmarkError = document.querySelector("#benchmark-error");
+const benchmarkBestMetrics = document.querySelector("#benchmark-best-metrics");
+const benchmarkComparisonBody = document.querySelector("#benchmark-comparison-body");
+
+function formatMetric(value) {
+  return Number.isFinite(Number(value)) ? Number(value).toFixed(4) : "—";
+}
+
+function renderBenchmark(data) {
+  benchmarkTopicLabel.textContent = data.topic;
+  benchmarkClaimId.textContent = `SciFact claim ${data.claim_id}`;
+  benchmarkClaimText.textContent = data.claim_text;
+  benchmarkSplitNote.textContent = `Judged ${data.split} split · ${data.relevant_documents} relevant document${data.relevant_documents === 1 ? "" : "s"} · retrieved up to 100 documents per method`;
+
+  const available = Object.entries(data.methods).filter(([, result]) => result.metrics);
+  benchmarkBestMetrics.replaceChildren();
+  benchmarkMetricDefinitions.forEach((definition) => {
+    const values = available
+      .map(([method, result]) => ({ method, value: Number(result.metrics[definition.key]) }))
+      .filter((item) => Number.isFinite(item.value));
+    const best = values.length ? values.reduce((a, b) => b.value > a.value ? b : a) : null;
+    const card = document.createElement("article");
+    card.className = "metric-card";
+    const name = document.createElement("div");
+    name.className = "metric-name";
+    name.textContent = definition.label;
+    const value = document.createElement("div");
+    value.className = "metric-value";
+    value.textContent = best ? best.value.toFixed(4) : "—";
+    const note = document.createElement("div");
+    note.className = "metric-subtitle";
+    note.textContent = best ? `Best: ${benchmarkMethods[best.method]}` : "No method result available";
+    card.append(name, value, note);
+    benchmarkBestMetrics.append(card);
+  });
+
+  benchmarkComparisonBody.replaceChildren();
+  Object.entries(benchmarkMethods).forEach(([method, label]) => {
+    const result = data.methods[method] || {};
+    const row = document.createElement("tr");
+    const methodCell = document.createElement("td");
+    methodCell.textContent = label;
+    row.append(methodCell);
+    if (result.metrics) {
+      benchmarkMetricDefinitions.forEach(({ key }) => {
+        const cell = document.createElement("td");
+        cell.textContent = formatMetric(result.metrics[key]);
+        row.append(cell);
+      });
+      row.title = `${result.returned} documents retrieved in ${result.elapsed_ms} ms`;
+    } else {
+      const cell = document.createElement("td");
+      cell.colSpan = 5;
+      cell.textContent = `Unavailable: ${result.error || "No result returned"}`;
+      row.append(cell);
+    }
+    benchmarkComparisonBody.append(row);
+  });
+
+  const failed = Object.values(data.methods).filter((result) => result.error).length;
+  benchmarkStatus.textContent = failed ? `${4 - failed}/4 methods evaluated` : "All 4 methods evaluated";
+}
+
+async function loadBenchmark(topic) {
+  activeBenchmarkTopic = topic;
+  benchmarkTopicButtons.forEach((button) => {
+    const selected = button.dataset.topic === topic;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+  benchmarkError.classList.add("hidden");
+  benchmarkStatus.textContent = "Running four retrieval methods…";
+  benchmarkClaimText.textContent = "Loading selected SciFact claim…";
+  benchmarkComparisonBody.innerHTML = '<tr><td colspan="6">Calculating real benchmark metrics…</td></tr>';
+  try {
+    const response = await fetch(`/api/benchmark/${encodeURIComponent(topic)}`);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.detail || `Benchmark request failed (${response.status})`);
+    if (activeBenchmarkTopic !== topic) return;
+    renderBenchmark(payload);
+  } catch (error) {
+    benchmarkStatus.textContent = "Benchmark unavailable";
+    benchmarkError.textContent = error.message || "Could not load benchmark metrics.";
+    benchmarkError.classList.remove("hidden");
+    benchmarkComparisonBody.innerHTML = '<tr><td colspan="6">Benchmark results could not be loaded.</td></tr>';
+    benchmarkBestMetrics.replaceChildren();
+  }
+}
+
+benchmarkTopicButtons.forEach((button) => {
+  button.addEventListener("click", () => loadBenchmark(button.dataset.topic));
+});
+loadBenchmark(activeBenchmarkTopic);
+

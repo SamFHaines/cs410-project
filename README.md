@@ -231,3 +231,53 @@ The rules are heuristics, and spot checks of dev show these known errors:
 
 Counts on dev (188 claims) are: 98 low overlap, 17 negation, 17 numbers, 97 acronyms or symbols, 65 rare terms, 126 specialized names, 101 short and 64 contradict.
 
+## Frontend UI
+
+The project includes a web interface for interactively comparing the different scientific evidence retrieval methods. The UI is served by the FastAPI backend and allows users to search for scientific claims and inspect the retrieved abstracts.
+
+## UI Features
+- Retrieval method selection: Switch between BM25, Query Likelihood (QLD), Dense Retrieval, and Hybrid Retrieval.
+
+- Search: Enter a scientific claim to retrieve relevant abstracts from the SciFact corpus.
+
+- Search results: View ranked abstracts, including their titles, content, retrieval scores, and other result information.
+
+- Performance Overview: Compare retrieval methods using standard information-retrieval metrics on selected SciFact development-set claims. The displayed metrics include nDCG@10, AP@10, P@10, R@10, and R@100.
+
+## Starting The UI
+
+The frontend is served by the FastAPI backend. You don't need a separate frontend development server or Node.js installation to run the UI.
+
+1. Set up your Python enviorment
+
+Use your preferred Python enviorment manager(system Python, venv, Conda, or another enviroment manager). Python dependencies can be installed using the projects requirements.txt
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+2. Prepare the SciFact Dataset
+
+if the dataset has not already been prepared, run:
+
+```bash
+python -m scifact_search.cli prepare
+```
+
+3. Start the backend server
+
+From the project root, run:
+
+```bash
+PYTHONPATH=src uvicorn scifact_search.api:app --reload
+```
+
+4. Open the UI
+
+Once the server has started, open the following address in your browser:
+
+http://127.0.0.1:8000
+
+The frontend and API are both served through this address. Keep the terminal running while using the UI. To stop the server, press Ctrl+C.
+
+
