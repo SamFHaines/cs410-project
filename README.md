@@ -51,6 +51,8 @@ To try QLD with the same claim, replace `search-bm25` with `search-qld` in the e
 
 ## Web UI and fact checking
 
+The frontend is served by the FastAPI backend. You don't need a separate frontend development server or Node.js installation to run the UI.
+
 ```bash
 python3 -m pip install -e '.[bm25,ui]'
 uvicorn scifact_search.api:app --app-dir src
@@ -58,6 +60,7 @@ uvicorn scifact_search.api:app --app-dir src
 
 Open http://127.0.0.1:8000. **Search** ranks abstracts with the selected method. **Fact-check** retrieves the top 3 abstracts with the same method and asks an OpenAI model whether each one supports or contradicts the claim, or doesn't give enough information. It shows the model's explanation and highlights the evidence sentences. A check makes one API call per abstract, one after another, so it takes a few seconds to a minute.
 
+- Performance Overview: Compare retrieval methods using standard information-retrieval metrics on selected SciFact development-set claims. The displayed metrics include nDCG@10, AP@10, P@10, R@10, and R@100.
 - **API key:** fact checking needs `OPENAI_API_KEY`, set in the environment or in a `.env` file at the repository root. `.env` is gitignored. Without a key, the Fact-check button is disabled and the page says why.
 - **Model:** `SCIFACT_LLM_MODEL` (default `gpt-6.1-terra`) and `SCIFACT_LLM_EFFORT` (default `low`) choose the model and its reasoning effort.
 - **One at a time:** the server runs one fact check at a time and never retries a failed OpenAI call, to keep API spend bounded. A check abandoned in the page (by searching or switching methods) keeps running on the server until it finishes. Keep the server on `127.0.0.1`; anyone who can reach it can spend the key.

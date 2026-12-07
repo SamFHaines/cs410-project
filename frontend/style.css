@@ -262,3 +262,39 @@ footer {
   color: #9b2c2c;
   overflow-wrap: anywhere;
 }
+
+/* Fixed-claim benchmark controls and claim context */
+.benchmark-topic-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.benchmark-topic {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 9px 16px;
+  color: #596579;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 750;
+}
+.benchmark-topic:hover { border-color: var(--accent); color: var(--accent-dark); }
+.benchmark-topic.active {
+  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.benchmark-claim-panel { padding: 20px 22px; margin-bottom: 14px; }
+.benchmark-claim-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.benchmark-claim-text { margin: 13px 0 8px; font-size: 15px; font-weight: 650; line-height: 1.65; }
+.benchmark-claim-panel > p:last-child { margin-bottom: 0; }
+.benchmark-footnote { margin: 12px 2px 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.benchmark-error { margin-bottom: 12px; }
+.comparison-panel h4 { margin: 0; font-size: 15px; }
+.comparison-panel .section-heading { margin-bottom: 12px; }
+.comparison-panel .section-heading p { margin: 5px 0 0; }
+@media (max-width: 600px) {
+  .benchmark-claim-panel { padding: 17px; }
+  .benchmark-topic { flex: 1 1 auto; }
+}

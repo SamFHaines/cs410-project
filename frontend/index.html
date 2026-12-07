@@ -70,18 +70,60 @@
       <p id="error-state" class="empty-state error-state hidden" role="alert"></p>
     </section>
 
-    <section class="metrics-section">
+    <section class="metrics-section" aria-labelledby="performance-heading">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">EVALUATION</p>
-          <h3>Performance overview</h3>
+          <p class="eyebrow">EVALUATION · SCIFACT DEV</p>
+          <h3 id="performance-heading">Performance overview</h3>
         </div>
-        <span class="sample-note">Evaluation metrics not implemented yet</span>
+        <span id="benchmark-status" class="muted small">Loading benchmark…</span>
       </div>
-      <div class="panel evaluation-placeholder">
-        <h4>Benchmark calculations will be added later</h4>
-        <p>Precision, Recall, NDCG, and MRR are intentionally omitted for now. Search results above are live outputs from the selected retriever, not sample data.</p>
+
+      <nav class="benchmark-topic-tabs" aria-label="Benchmark topics">
+        <button class="benchmark-topic active" data-topic="vitamin" aria-pressed="true">Vitamin</button>
+        <button class="benchmark-topic" data-topic="cancer" aria-pressed="false">Cancer</button>
+        <button class="benchmark-topic" data-topic="diabetes" aria-pressed="false">Diabetes</button>
+      </nav>
+
+      <div class="panel benchmark-claim-panel">
+        <div class="benchmark-claim-meta">
+          <span id="benchmark-topic-label" class="method-label">Vitamin</span>
+          <span id="benchmark-claim-id" class="muted small">SciFact claim 1368</span>
+        </div>
+        <p id="benchmark-claim-text" class="benchmark-claim-text">Loading selected claim…</p>
+        <p id="benchmark-split-note" class="muted small">Judged development split · evaluation depth 100</p>
       </div>
+
+      <p id="benchmark-error" class="empty-state error-state hidden" role="alert"></p>
+
+      <div id="benchmark-best-metrics" class="metric-grid" aria-live="polite"></div>
+
+      <div class="panel comparison-panel">
+        <div class="section-heading">
+          <div>
+            <h4>Retrieval method comparison</h4>
+            <p class="muted small">All methods evaluated on the same claim and relevance judgments.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Method</th>
+                <th scope="col">nDCG@10</th>
+                <th scope="col">AP@10</th>
+                <th scope="col">P@10</th>
+                <th scope="col">R@10</th>
+                <th scope="col">R@100</th>
+              </tr>
+            </thead>
+            <tbody id="benchmark-comparison-body">
+              <tr><td colspan="6">Loading benchmark results…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="benchmark-footnote">These are per-claim results for the selected examples, not an overall SciFact benchmark average. Retrieval scores shown above are separate from these evaluation metrics.</p>
     </section>
 
     <footer>
