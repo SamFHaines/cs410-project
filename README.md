@@ -80,6 +80,8 @@ The evaluation prints retrieval metrics for the judged development claims and wr
 
 BGE-base is the dense model used in the project's retrieval comparisons. These examples run on CPU to match the evaluation setup.
 
+Models, settings, and how to regenerate every dense number (`scripts/reproduce_dense.sh`) are documented in `docs/dense-retrieval.md`.
+
 ### Build the index and search
 
 After running `prepare`, build the dense index from the repository root in the activated Conda environment.

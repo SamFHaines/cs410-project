@@ -306,10 +306,10 @@ def test_ablation_configs():
     assert e5_query.query_prefix == "" and e5_query.document_prefix == "passage: "
 
 
-def test_fingerprint_keys_unchanged():
+def test_fingerprint_keys():
     assert set(fingerprint(FAKE_CONFIG, "hash")) == {
-        "format_version", "texts_sha256", "name", "model_id", "max_seq_length", "dimension",
-        "query_prefix", "document_prefix", "normalize",
+        "format_version", "texts_sha256", "name", "model_id", "revision", "max_seq_length",
+        "dimension", "query_prefix", "document_prefix", "normalize",
     }
 
 

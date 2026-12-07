@@ -1,7 +1,10 @@
+import re
+
 import numpy as np
 import pytest
 
 from scifact_search.retrieval.encoders import (
+    ALL_CONFIGS,
     ENCODER_CONFIGS,
     encode_texts,
     get_encoder_config,
@@ -13,6 +16,11 @@ from conftest import FakeEncoder
 
 def test_config_keys_match_names():
     assert all(key == config.name for key, config in ENCODER_CONFIGS.items())
+
+
+def test_every_model_is_pinned_to_a_commit():
+    for config in ALL_CONFIGS.values():
+        assert re.fullmatch(r"[0-9a-f]{40}", config.revision), config.name
 
 
 def test_unknown_encoder_lists_options():

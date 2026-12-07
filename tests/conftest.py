@@ -46,7 +46,7 @@ class FakeEncoder:
 
 
 FAKE_CONFIG = EncoderConfig(
-    name="fake", model_id="fake/model", max_seq_length=16, dimension=3,
+    name="fake", model_id="fake/model", max_seq_length=16, dimension=3, revision="0" * 40,
     query_prefix="q: ", document_prefix="d: ", normalize=False,
 )
 

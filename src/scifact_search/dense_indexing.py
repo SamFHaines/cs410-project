@@ -70,6 +70,7 @@ def fingerprint(config: EncoderConfig, texts_hash: str) -> dict[str, Any]:
         "texts_sha256": texts_hash,
         "name": config.name,
         "model_id": config.model_id,
+        "revision": config.revision,
         "max_seq_length": config.max_seq_length,
         "dimension": config.dimension,
         "query_prefix": config.query_prefix,

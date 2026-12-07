@@ -22,6 +22,7 @@ class EncoderConfig:
     model_id: str
     max_seq_length: int
     dimension: int
+    revision: str
     query_prefix: str = ""
     document_prefix: str = ""
     normalize: bool = True
@@ -30,6 +31,7 @@ ENCODER_CONFIGS = MappingProxyType({
     "e5-base": EncoderConfig(
         name="e5-base",
         model_id="intfloat/e5-base-v2",
+        revision="f52bf8ec8c7124536f0efb74aca902b2995e5bcd",
         max_seq_length=512,
         dimension=768,
         query_prefix="query: ",
@@ -38,12 +40,14 @@ ENCODER_CONFIGS = MappingProxyType({
     "minilm": EncoderConfig(
         name="minilm",
         model_id="sentence-transformers/all-MiniLM-L6-v2",
+        revision="1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
         max_seq_length=256,
         dimension=384,
     ),
     "bge-base": EncoderConfig(
         name="bge-base",
         model_id="BAAI/bge-base-en-v1.5",
+        revision="a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
         max_seq_length=512,
         dimension=768,
         query_prefix="Represent this sentence for searching relevant passages: ",
@@ -51,6 +55,7 @@ ENCODER_CONFIGS = MappingProxyType({
     "pubmedbert": EncoderConfig(
         name="pubmedbert",
         model_id="pritamdeka/S-PubMedBert-MS-MARCO",
+        revision="96786c7024f95c5aac7f2b9a18086c7b97b23036",
         max_seq_length=350,
         dimension=768,
         normalize=False,
@@ -58,6 +63,7 @@ ENCODER_CONFIGS = MappingProxyType({
     "bge-small": EncoderConfig(
         name="bge-small",
         model_id="BAAI/bge-small-en-v1.5",
+        revision="5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
         max_seq_length=512,
         dimension=384,
         query_prefix="Represent this sentence for searching relevant passages: ",
@@ -109,7 +115,7 @@ def load_encoder(config: EncoderConfig, device: str | None = None) -> Encoder:
     device = select_device(device)
     from sentence_transformers import SentenceTransformer
 
-    model = SentenceTransformer(config.model_id, device=device)
+    model = SentenceTransformer(config.model_id, revision=config.revision, device=device)
     model.max_seq_length = config.max_seq_length
     if model.get_embedding_dimension() != config.dimension:
         raise ValueError(
