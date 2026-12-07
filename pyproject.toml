@@ -12,6 +12,7 @@ dependencies = ["numpy", "sentence-transformers>=6.1", "ir_measures==0.4.3"]
 [project.optional-dependencies]
 dev = ["pytest", "httpx"]
 bm25 = ["pyserini==2.4.0"]
+ui = ["fastapi", "uvicorn", "openai", "python-dotenv"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
