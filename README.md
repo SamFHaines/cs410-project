@@ -166,6 +166,19 @@ Normalization uses only the retrieved candidates, so changing `candidate_k` can 
 
 At `cc_alpha=0` or `cc_alpha=1`, documents from the zero-weight retriever remain candidates and may appear in zero-score ties. Use the standalone retrievers when evaluating lexical-only or dense-only baselines.
 
+## Web UI and fact checking
+
+```bash
+python3 -m pip install -e '.[bm25,ui]'
+uvicorn scifact_search.api:app --app-dir src
+```
+
+Open http://127.0.0.1:8000. **Search** ranks abstracts with the selected method. **Fact-check** retrieves the top 3 abstracts with the same method and asks an OpenAI model whether each one supports or contradicts the claim, or doesn't give enough information. It shows the model's explanation and highlights the evidence sentences. A check makes one API call per abstract, one after another, so it takes a few seconds to a minute.
+
+- **API key:** fact checking needs `OPENAI_API_KEY`, set in the environment or in a `.env` file at the repository root. `.env` is gitignored. Without a key, the Fact-check button is disabled and the page says why.
+- **Model:** `SCIFACT_LLM_MODEL` (default `gpt-6.1-terra`) and `SCIFACT_LLM_EFFORT` (default `low`) choose the model and its reasoning effort.
+- **One at a time:** the server runs one fact check at a time and never retries a failed OpenAI call, to keep API spend bounded. A check abandoned in the page (by searching or switching methods) keeps running on the server until it finishes. Keep the server on `127.0.0.1`; anyone who can reach it can spend the key.
+
 ## Evaluation conventions
 
 SUPPORT and CONTRADICT documents both receive relevance `1`. For each claim, an abstract receives one relevance judgment, regardless of how many evidence sentence sets it contains. (We can change this if we want.)
