@@ -75,6 +75,7 @@ function renderFactCheck(data) {
 async function runFactCheck() {
   const claim = searchInput.value.trim();
   if (!claim || searchButton.disabled) return;
+  const method = activeMethod;
   const request = ++factCheckRequest;
   currentQuery = claim;
   setFactCheckRunning(true);
@@ -87,7 +88,7 @@ async function runFactCheck() {
     const response = await fetch("/api/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ claim, method: activeMethod, top_k: FACT_CHECK_TOP_K })
+      body: JSON.stringify({ claim, method: method, top_k: FACT_CHECK_TOP_K })
     });
     const payload = await response.json().catch(() => ({}));
     if (request !== factCheckRequest) return;
@@ -99,6 +100,9 @@ async function runFactCheck() {
     resultCount.textContent = "Fact check unavailable";
   } finally {
     if (request === factCheckRequest) setFactCheckRunning(false);
+    if (method === "dense" || method === "hybrid") {
+      void checkApiStatus();
+    }
   }
 }
 

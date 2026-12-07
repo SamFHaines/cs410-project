@@ -257,3 +257,8 @@ footer {
 @media (max-width: 600px) {
   .secondary-button { padding: 12px; }
 }
+
+#dense-status-note {
+  color: #9b2c2c;
+  overflow-wrap: anywhere;
+}

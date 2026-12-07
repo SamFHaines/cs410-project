@@ -7,6 +7,7 @@ const METHODS = {
 };
 
 let activeMethod = "bm25";
+let retrievalRequest = 0;
 let currentQuery = "";
 const tabs = document.querySelectorAll(".method-tab");
 const activeMethodLabel = document.querySelector("#active-method-label");
@@ -92,8 +93,11 @@ function renderResults(data) {
 async function runSearch(query) {
   const trimmed = query.trim();
   if (!trimmed) return;
+  const method = activeMethod;
+  const request = ++retrievalRequest;
   currentQuery = trimmed;
   setLoading(true);
+  resultsList.replaceChildren();
   errorState.classList.add("hidden");
   emptyState.classList.add("hidden");
   resultCount.textContent = "Searching the SciFact corpus…";
@@ -102,30 +106,52 @@ async function runSearch(query) {
     const response = await fetch("/api/search", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: trimmed, method: activeMethod, top_k: 10 })
+      body: JSON.stringify({ query: trimmed, method: method, top_k: 10 })
     });
     const payload = await response.json();
+    if (request !== retrievalRequest) return;
     if (!response.ok) throw new Error(payload.detail || `Request failed (${response.status})`);
     renderResults(payload);
   } catch (error) {
+    if (request !== retrievalRequest) return;
     showError(error.message || "Could not connect to the retrieval API.");
   } finally {
-    setLoading(false);
+    if (request === retrievalRequest) setLoading(false);
+    if (method === "dense" || method === "hybrid") {
+      void checkApiStatus();
+    }
   }
 }
 
+let apiStatusRequest = 0;
+
 async function checkApiStatus() {
+  const request = ++apiStatusRequest;
   try {
-    const response = await fetch("/api/status");
+    const response = await fetch("/api/status", { cache: "no-store" });
     if (!response.ok) throw new Error("API status unavailable");
     const status = await response.json();
+    if (request !== apiStatusRequest) return;
+
+    const errors = status.errors || {};
+    const denseError = errors.dense;
+    const note = document.querySelector("#dense-status-note");
+
+    note.textContent = denseError
+      ? `Dense and Hybrid retrieval are unavailable. ${denseError}`
+      : "";
+    note.classList.toggle("hidden", !denseError);
+
     const readyCount = Object.values(status.methods).filter(Boolean).length;
     connectionStatus.textContent = status.ready
       ? `API READY · ${status.documents.toLocaleString()} DOCS · ${readyCount}/4 METHODS`
       : "DATASET NOT LOADED";
-    connectionStatus.title = Object.entries(status.errors || {}).map(([k, v]) => `${k}: ${v}`).join("\n");
+    connectionStatus.title = Object.entries(errors)
+      .map(([key, message]) => `${key}: ${message}`).join("\n");
   } catch (_) {
-    connectionStatus.textContent = "API OFFLINE";
+    if (request === apiStatusRequest) {
+      connectionStatus.textContent = "API OFFLINE";
+    }
   }
 }
 

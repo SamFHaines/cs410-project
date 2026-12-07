@@ -5,6 +5,7 @@ Run from the project root with:
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import threading
 import time
@@ -24,7 +25,7 @@ PROJECT_ROOT = Path(os.environ.get("SCIFACT_PROJECT_ROOT", Path(__file__).resolv
 RAW_DIR = Path(os.environ.get("SCIFACT_RAW_DIR", PROJECT_ROOT / "data/raw/scifact"))
 BM25_INDEX = Path(os.environ.get("SCIFACT_BM25_INDEX", PROJECT_ROOT / "indexes/bm25"))
 DENSE_INDEX_ROOT = Path(os.environ.get("SCIFACT_DENSE_INDEX", PROJECT_ROOT / "indexes/dense"))
-DENSE_MODEL_NAME = os.environ.get("SCIFACT_DENSE_MODEL", "bge-small")
+DENSE_MODEL_NAME = os.environ.get("SCIFACT_DENSE_MODEL", "bge-base")
 DENSE_DEVICE = os.environ.get("SCIFACT_DENSE_DEVICE", "cpu")
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 LLM_MODEL = os.environ.get("SCIFACT_LLM_MODEL", "gpt-6.1-terra")
@@ -95,6 +96,22 @@ def _initialize() -> None:
     except Exception as exc:
         state["errors"]["qld"] = f"{type(exc).__name__}: {exc}"
 
+    try:
+        from .retrieval.encoders import get_encoder_config
+        from .dense_indexing import _files_consistent, read_manifest
+        config = get_encoder_config(DENSE_MODEL_NAME)
+        index_dir = DENSE_INDEX_ROOT / config.name
+        manifest = read_manifest(index_dir)
+        if manifest is None:
+            raise FileNotFoundError(f"Dense index not found: {index_dir}. Run index-dense first.")
+        if not manifest or not _files_consistent(index_dir, manifest):
+            raise ValueError(
+                f"Dense index at {index_dir} is incomplete or corrupt. "
+                f"Rebuild it with index-dense --force."
+            )
+    except Exception as exc:
+        state["errors"]["dense"] = f"{type(exc).__name__}: {exc}"
+
 
 def _get_dense():
     if state["dense"] is not None:
@@ -106,15 +123,18 @@ def _get_dense():
             raise RuntimeError(state["errors"].get("dataset", "SciFact dataset did not load."))
         from .retrieval.dense import DenseRetriever
         from .retrieval.encoders import get_encoder_config
-
         config = get_encoder_config(DENSE_MODEL_NAME)
         index_dir = DENSE_INDEX_ROOT / config.name
-        state["dense"] = DenseRetriever(
-            index_dir,
-            state["dataset"].abstracts,
-            config=config,
-            device=DENSE_DEVICE,
-        )
+        try:
+            state["dense"] = DenseRetriever(
+                index_dir,
+                state["dataset"].abstracts,
+                config=config,
+                device=DENSE_DEVICE,
+            )
+        except Exception as exc:
+            state["errors"]["dense"] = f"{type(exc).__name__}: {exc}"
+            raise
         state["errors"].pop("dense", None)
         return state["dense"]
 
@@ -141,17 +161,31 @@ def _get_retriever(method: str):
     return retriever
 
 
+async def _warm_dense() -> None:
+    try:
+        await asyncio.to_thread(_get_dense)
+    except Exception:
+        pass
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     _initialize()
-    yield
-    for key in ("bm25", "qld", "dense"):
-        retriever = state.get(key)
-        if retriever is not None:
-            try:
-                retriever.close()
-            except Exception:
-                pass
+    warmup = None
+    if state["dataset"] is not None and "dense" not in state["errors"]:
+        warmup = asyncio.create_task(_warm_dense())
+    try:
+        yield
+    finally:
+        if warmup is not None:
+            await warmup
+        for key in ("bm25", "qld", "dense"):
+            retriever = state.get(key)
+            if retriever is not None:
+                try:
+                    retriever.close()
+                except Exception:
+                    pass
 
 
 app = FastAPI(title="SciFact Retrieval API", version="1.0.0", lifespan=lifespan)
