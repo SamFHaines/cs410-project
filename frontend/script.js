@@ -1,9 +1,9 @@
-// SciFact Retrieval Lab — live API client
+// SciFact Retrieval Lab - live API client
 const METHODS = {
   bm25: { label: "Keyword / BM25" },
   qld: { label: "QLD" },
   dense: { label: "Dense Vector" },
-  hybrid: { label: "Hybrid Search" }
+  hybrid: { label: "Hybrid Search (RRF)" }
 };
 
 let activeMethod = "bm25";
@@ -35,7 +35,7 @@ function selectMethod(methodKey) {
 
 function setLoading(loading) {
   searchButton.disabled = loading;
-  searchButton.textContent = loading ? "Searching…" : "Search →";
+  searchButton.textContent = loading ? "Searching\u2026" : "Search \u2192";
 }
 
 function showError(message) {
@@ -100,7 +100,7 @@ async function runSearch(query) {
   resultsList.replaceChildren();
   errorState.classList.add("hidden");
   emptyState.classList.add("hidden");
-  resultCount.textContent = "Searching the SciFact corpus…";
+  resultCount.textContent = "Searching the SciFact corpus\u2026";
   latencyLabel.textContent = "";
   try {
     const response = await fetch("/api/search", {
@@ -144,10 +144,12 @@ async function checkApiStatus() {
 
     const readyCount = Object.values(status.methods).filter(Boolean).length;
     connectionStatus.textContent = status.ready
-      ? `API READY · ${status.documents.toLocaleString()} DOCS · ${readyCount}/4 METHODS`
+      ? `API READY \u00b7 ${status.documents.toLocaleString()} DOCS ` +
+        `\u00b7 ${readyCount}/4 METHODS LOADED`
       : "DATASET NOT LOADED";
     connectionStatus.title = Object.entries(errors)
-      .map(([key, message]) => `${key}: ${message}`).join("\n");
+      .map(([key, message]) => `${key}: ${message}`)
+      .join("\n");
   } catch (_) {
     if (request === apiStatusRequest) {
       connectionStatus.textContent = "API OFFLINE";
@@ -167,7 +169,7 @@ const benchmarkMethods = {
   bm25: "Keyword / BM25",
   qld: "QLD",
   dense: "Dense Vector",
-  hybrid: "Hybrid Search"
+  hybrid: "Hybrid Search (RRF)"
 };
 const benchmarkMetricDefinitions = [
   { key: "nDCG@10", label: "nDCG@10", note: "Ranking quality" },
@@ -188,14 +190,14 @@ const benchmarkBestMetrics = document.querySelector("#benchmark-best-metrics");
 const benchmarkComparisonBody = document.querySelector("#benchmark-comparison-body");
 
 function formatMetric(value) {
-  return Number.isFinite(Number(value)) ? Number(value).toFixed(4) : "—";
+  return Number.isFinite(Number(value)) ? Number(value).toFixed(4) : "\u2014";
 }
 
 function renderBenchmark(data) {
   benchmarkTopicLabel.textContent = data.topic;
   benchmarkClaimId.textContent = `SciFact claim ${data.claim_id}`;
   benchmarkClaimText.textContent = data.claim_text;
-  benchmarkSplitNote.textContent = `Judged ${data.split} split · ${data.relevant_documents} relevant document${data.relevant_documents === 1 ? "" : "s"} · retrieved up to 100 documents per method`;
+  benchmarkSplitNote.textContent = `Judged ${data.split} split \u00b7 ${data.relevant_documents} relevant document${data.relevant_documents === 1 ? "" : "s"} \u00b7 retrieved up to 100 documents per method`;
 
   const available = Object.entries(data.methods).filter(([, result]) => result.metrics);
   benchmarkBestMetrics.replaceChildren();
@@ -203,7 +205,7 @@ function renderBenchmark(data) {
     const values = available
       .map(([method, result]) => ({ method, value: Number(result.metrics[definition.key]) }))
       .filter((item) => Number.isFinite(item.value));
-    const best = values.length ? values.reduce((a, b) => b.value > a.value ? b : a) : null;
+    const best = values.length ? values.reduce((a, b) => (b.value > a.value ? b : a)) : null;
     const card = document.createElement("article");
     card.className = "metric-card";
     const name = document.createElement("div");
@@ -211,10 +213,12 @@ function renderBenchmark(data) {
     name.textContent = definition.label;
     const value = document.createElement("div");
     value.className = "metric-value";
-    value.textContent = best ? best.value.toFixed(4) : "—";
+    value.textContent = best ? best.value.toFixed(4) : "\u2014";
     const note = document.createElement("div");
     note.className = "metric-subtitle";
-    note.textContent = best ? `Best: ${benchmarkMethods[best.method]}` : "No method result available";
+    note.textContent = best
+      ? `Best: ${benchmarkMethods[best.method]}`
+      : "No method result available";
     card.append(name, value, note);
     benchmarkBestMetrics.append(card);
   });
@@ -243,7 +247,9 @@ function renderBenchmark(data) {
   });
 
   const failed = Object.values(data.methods).filter((result) => result.error).length;
-  benchmarkStatus.textContent = failed ? `${4 - failed}/4 methods evaluated` : "All 4 methods evaluated";
+  benchmarkStatus.textContent = failed
+    ? `${4 - failed}/4 methods evaluated`
+    : "All 4 methods evaluated";
 }
 
 async function loadBenchmark(topic) {
@@ -254,21 +260,25 @@ async function loadBenchmark(topic) {
     button.setAttribute("aria-pressed", String(selected));
   });
   benchmarkError.classList.add("hidden");
-  benchmarkStatus.textContent = "Running four retrieval methods…";
-  benchmarkClaimText.textContent = "Loading selected SciFact claim…";
-  benchmarkComparisonBody.innerHTML = '<tr><td colspan="6">Calculating real benchmark metrics…</td></tr>';
+  benchmarkStatus.textContent = "Running four retrieval methods\u2026";
+  benchmarkClaimText.textContent = "Loading selected SciFact claim\u2026";
+  benchmarkComparisonBody.innerHTML =
+    '<tr><td colspan="6">Calculating real benchmark metrics&hellip;</td></tr>';
   try {
     const response = await fetch(`/api/benchmark/${encodeURIComponent(topic)}`);
     const payload = await response.json();
     if (request !== benchmarkRequest) return;
-    if (!response.ok) throw new Error(payload.detail || `Benchmark request failed (${response.status})`);
+    if (!response.ok)
+      throw new Error(payload.detail || `Benchmark request failed (${response.status})`);
     renderBenchmark(payload);
+    void checkApiStatus();
   } catch (error) {
     if (request !== benchmarkRequest) return;
     benchmarkStatus.textContent = "Benchmark unavailable";
     benchmarkError.textContent = error.message || "Could not load benchmark metrics.";
     benchmarkError.classList.remove("hidden");
-    benchmarkComparisonBody.innerHTML = '<tr><td colspan="6">Benchmark results could not be loaded.</td></tr>';
+    benchmarkComparisonBody.innerHTML =
+      '<tr><td colspan="6">Benchmark results could not be loaded.</td></tr>';
     benchmarkBestMetrics.replaceChildren();
   }
 }

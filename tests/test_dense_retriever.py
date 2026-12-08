@@ -2,12 +2,11 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from conftest import FAKE_CONFIG, make_abstract, write_corpus
 
 from scifact_search.dense_indexing import build_dense_index
 from scifact_search.retrieval import dense
 from scifact_search.retrieval.dense import DenseRetriever, open_dense_retriever
-
-from conftest import FAKE_CONFIG, FakeEncoder, make_abstract, write_corpus
 
 
 @pytest.fixture
@@ -120,8 +119,9 @@ def test_normalized_model_gives_cosine(tmp_path, corpus_file, abstracts, fake_mo
 
 def test_stale_config_rejected(index_dir, abstracts, fake_model):
     with pytest.raises(ValueError, match="query_prefix"):
-        DenseRetriever(index_dir, abstracts, config=replace(FAKE_CONFIG, query_prefix="x"),
-                       model=fake_model)
+        DenseRetriever(
+            index_dir, abstracts, config=replace(FAKE_CONFIG, query_prefix="x"), model=fake_model
+        )
 
 
 def test_abstract_ids_mismatch_rejected(index_dir, abstracts, fake_model):
@@ -154,7 +154,8 @@ def test_properties(retriever):
 
 
 def test_open_dense_retriever_builds_then_loads_with_one_model(
-        tmp_path, corpus_file, abstracts, fake_model, monkeypatch):
+    tmp_path, corpus_file, abstracts, fake_model, monkeypatch
+):
     loads = []
 
     def fake_load(config, device=None):
@@ -170,8 +171,9 @@ def test_open_dense_retriever_builds_then_loads_with_one_model(
     assert (tmp_path / "root" / "fake" / "dense-index.json").is_file()
 
 
-def test_open_dense_retriever_detects_stale_prepared_corpus(tmp_path, abstracts, fake_model,
-                                                             monkeypatch):
+def test_open_dense_retriever_detects_stale_prepared_corpus(
+    tmp_path, abstracts, fake_model, monkeypatch
+):
     monkeypatch.setattr(dense, "get_encoder_config", lambda name: FAKE_CONFIG)
     edited = dict(abstracts)
     edited["1"] = make_abstract("1", "Aspirin", "Changed in raw data.")

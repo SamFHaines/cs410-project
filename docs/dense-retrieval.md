@@ -66,7 +66,9 @@ Splitting every abstract into 3-sentence passages (`all`) gives bge-base its bes
 
 ### Environment
 
-We produced the numbers on macOS (Apple Silicon) with Python 3.13.3 and these library versions:
+For the current release, use the Conda environment with NumPy 2.5.5, Pyserini 2.4.0 and Java 25 described in the [README setup instructions](../README.md#install-dependencies).
+
+We used Python 3.13.3 on Apple Silicon macOS with the following library versions for the dense progress report.
 
 | Library | Version |
 |---|---|
@@ -79,21 +81,9 @@ We produced the numbers on macOS (Apple Silicon) with Python 3.13.3 and these li
 | safetensors | 0.8.0 |
 | ir_measures | 0.4.3 |
 
-`constraints.txt` pins them:
+`constraints.txt` records the first seven library versions in the table. `pyproject.toml` pins `ir_measures` to 0.4.3. The original environment also included Pyserini 0.21.0. The BM25 run files omit its version.
 
-```bash
-python3 -m pip install -e '.[dev]' -c constraints.txt
-```
-
-- **numpy on Python 3.13:** numpy 1.26.4 has no prebuilt wheel for Python 3.13, so pip compiles it from source there. Python 3.12 avoids the compile.
-
-**BM25 is optional.** It is only needed for the BM25 rows of the comparison tables. It needs Java and Pyserini. Our environment has Pyserini 0.21.0 (the BM25 run files don't record the version):
-
-```bash
-python3 -m pip install pyserini==0.21.0
-```
-
-The `bm25` extra in `pyproject.toml` pins Pyserini 2.4.0 instead, which we haven't checked against these runs.
+The release requires Pyserini 2.4.0, which needs NumPy 2 or later. That requirement conflicts with the report's NumPy 1.26.4 pin. To reproduce the runs with the original versions, use a separate checkout at commit `683219d` and a separate Python 3.13.3 environment. Follow the [archived environment instructions](https://github.com/SamFHaines/cs410-project/blob/683219dc957a294109e1d47c46ba12c95f783162/docs/dense-retrieval.md#environment).
 
 ### One command
 
@@ -101,17 +91,17 @@ Run from the repository root after installing:
 
 ```bash
 scripts/reproduce_dense.sh                 # everything
-SKIP_BM25=1 scripts/reproduce_dense.sh     # without Java / Pyserini
+SKIP_BM25=1 scripts/reproduce_dense.sh     # skip the BM25 runs
 ```
 
 The script runs every step below in order, with `--device cpu` everywhere. With `SKIP_BM25=1` the outputs are the same, minus the BM25 rows. It only reads the raw SciFact files committed in `data/raw/scifact/`.
 
-- **Downloads:** the first run downloads the five models, about 2 GB. After that it works offline (`HF_HUB_OFFLINE=1`).
+- **Downloads:** The first run downloads about 2 GB for the five dense models. Once they're cached, use `HF_HUB_OFFLINE=1 SKIP_BM25=1 scripts/reproduce_dense.sh` for an offline dense-only run. With BM25 enabled, the quickstart's Pyserini 2.4.0 may still need access to `raw.githubusercontent.com`.
 - **Run time:** about 1.5 hours on an Apple M-series laptop CPU, estimated from the step times of our clean run. That run took longer because the laptop slept during the bge-base step. Most of the time goes to embedding the corpus and the passages:
   - **Corpus embeddings:** about 9 minutes for each base-size model (bge-base, e5-base, PubMedBERT and the three ablations), 3 minutes for bge-small and 1 minute for MiniLM.
   - **Passage embeddings:** about 22 minutes for bge-base and 8 minutes for bge-small.
   - **Everything else:** searching, evaluating and comparing take seconds per command.
-- **Reruns:** reruns reuse existing indexes. An index rebuilds automatically when the model, revision, prefixes, normalization, max length or document text change.
+- **Reruns:** Dense indexes rebuild automatically when the model, revision, prefixes, normalization, maximum sequence length, or document text changes. With BM25 enabled, the script builds a missing index and reuses a valid one. If the BM25 index is stale or incomplete, the script stops before the dense runs. Move `indexes/bm25/` aside and rerun the script to rebuild it.
 
 ### What each step produces
 

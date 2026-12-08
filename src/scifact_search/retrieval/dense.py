@@ -4,8 +4,6 @@ from typing import Any
 
 import numpy as np
 
-from .base import Retriever
-from .encoders import Encoder, EncoderConfig, encode_texts, get_encoder_config, load_encoder
 from ..dense_indexing import (
     build_dense_index,
     fingerprint,
@@ -15,6 +13,8 @@ from ..dense_indexing import (
 )
 from ..export import _render_document
 from ..models import Abstract, SearchHit
+from .base import Retriever
+from .encoders import Encoder, EncoderConfig, encode_texts, get_encoder_config, load_encoder
 
 
 def _check_top_k(top_k: int) -> None:
@@ -35,10 +35,15 @@ def rank_rows(scores: np.ndarray, tie_rank: np.ndarray, k: int) -> np.ndarray:
 
 
 class DenseRetriever(Retriever):
-
-    def __init__(self, index_dir: Path, abstracts: Mapping[str, Abstract], *,
-                 config: EncoderConfig, model: Encoder | None = None,
-                 device: str | None = None):
+    def __init__(
+        self,
+        index_dir: Path,
+        abstracts: Mapping[str, Abstract],
+        *,
+        config: EncoderConfig,
+        model: Encoder | None = None,
+        device: str | None = None,
+    ):
 
         embeddings, doc_ids, manifest = load_dense_index(index_dir)
 
@@ -49,8 +54,8 @@ class DenseRetriever(Retriever):
         changed = sorted(key for key, value in expected.items() if manifest.get(key) != value)
         if changed:
             raise ValueError(
-                f"Dense index {index_dir} was built with different settings ({', '.join(changed)}). "
-                f"Run index-dense --model {config.name}."
+                f"Dense index {index_dir} was built with different settings "
+                f"({', '.join(changed)}). Run index-dense --model {config.name}."
             )
         rendered = ((doc_id, _render_document(abstracts[doc_id])) for doc_id in doc_ids)
         if texts_sha256(rendered) != manifest.get("texts_sha256"):
@@ -73,8 +78,9 @@ class DenseRetriever(Retriever):
     def search(self, query: str, *, top_k: int = 10) -> list[SearchHit]:
         return self.batch_search([query], top_k=top_k)[0]
 
-    def batch_search(self, queries: Sequence[str], *, top_k: int = 10,
-                     batch_size: int = 32) -> list[list[SearchHit]]:
+    def batch_search(
+        self, queries: Sequence[str], *, top_k: int = 10, batch_size: int = 32
+    ) -> list[list[SearchHit]]:
         self._check_open()
         _check_top_k(top_k)
         if isinstance(queries, str):
@@ -90,10 +96,14 @@ class DenseRetriever(Retriever):
                 continue
             scores = self._scores(query)
             order = rank_rows(scores, self._tie_rank, k)
-            results.append([
-                SearchHit(abstract=self._abstracts[self._doc_ids[row]], score=float(scores[row]))
-                for row in order
-            ])
+            results.append(
+                [
+                    SearchHit(
+                        abstract=self._abstracts[self._doc_ids[row]], score=float(scores[row])
+                    )
+                    for row in order
+                ]
+            )
         return results
 
     def score_documents(self, query: str, doc_ids: Iterable[str]) -> dict[str, float]:
@@ -121,14 +131,19 @@ class DenseRetriever(Retriever):
         self._encode_queries(queries, batch_size)
 
     def _encode_queries(self, queries: Sequence[str], batch_size: int) -> None:
-        pending = list(dict.fromkeys(
-            query for query in queries if query.strip() and query not in self._query_cache
-        ))
+        pending = list(
+            dict.fromkeys(
+                query for query in queries if query.strip() and query not in self._query_cache
+            )
+        )
         if not pending:
             return
         embeddings = encode_texts(
-            self._model, pending, prefix=self._config.query_prefix,
-            normalize=self._config.normalize, batch_size=batch_size,
+            self._model,
+            pending,
+            prefix=self._config.query_prefix,
+            normalize=self._config.normalize,
+            batch_size=batch_size,
         )
         if embeddings.shape[1] != self._embeddings.shape[1]:
             raise ValueError("Query and document embeddings have different dimensions.")
@@ -182,18 +197,25 @@ class DenseRetriever(Retriever):
         self.close()
 
 
-def open_dense_retriever(collection_file: Path, index_root: Path,
-                         abstracts: Mapping[str, Abstract], model_name: str, *,
-                         device: str | None = None, batch_size: int = 32,
-                         model: Encoder | None = None,
-                         show_progress: bool = False) -> DenseRetriever:
+def open_dense_retriever(
+    collection_file: Path,
+    index_root: Path,
+    abstracts: Mapping[str, Abstract],
+    model_name: str,
+    *,
+    device: str | None = None,
+    batch_size: int = 32,
+    model: Encoder | None = None,
+    show_progress: bool = False,
+) -> DenseRetriever:
     """Build or refresh the index for `model_name` if needed, then open a retriever on it."""
     config = get_encoder_config(model_name)
 
     documents = read_collection(collection_file)
     from_abstracts = [
         (doc_id, _render_document(abstracts[doc_id]))
-        for doc_id, _ in documents if doc_id in abstracts
+        for doc_id, _ in documents
+        if doc_id in abstracts
     ]
     if len(documents) != len(abstracts) or texts_sha256(documents) != texts_sha256(from_abstracts):
         raise ValueError(f"{collection_file} does not match the raw dataset. Re-run prepare.")
@@ -201,6 +223,12 @@ def open_dense_retriever(collection_file: Path, index_root: Path,
     if model is None:
         model = load_encoder(config, device)
     index_dir = Path(index_root) / config.name
-    build_dense_index(collection_file, index_dir, config, model=model,
-                      batch_size=batch_size, show_progress=show_progress)
+    build_dense_index(
+        collection_file,
+        index_dir,
+        config,
+        model=model,
+        batch_size=batch_size,
+        show_progress=show_progress,
+    )
     return DenseRetriever(index_dir, abstracts, config=config, model=model)

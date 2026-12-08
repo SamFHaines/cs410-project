@@ -2,13 +2,13 @@
 
 The two TREC runs cover the 188 SciFact dev claims with at least one annotated evidence abstract. Each file contains 100 results per claim in `qid Q0 docid rank score tag` format. The JSON sidecars record the method settings, CPU index details, and software versions.
 
-Both runs use BM25 with `k1=1.5` and `b=0.5` and BGE-base (`BAAI/bge-base-en-v1.5`). RRF uses `rrf_k=10`. Convex combination uses `cc_alpha=0.75` on per-query min–max normalized scores, with weight 0.25 for BM25 and 0.75 for BGE-base. Each method combines the top 100 candidates from each retriever.
+Both runs use BM25 with `k1=1.5` and `b=0.5` and BGE-base (`BAAI/bge-base-en-v1.5`). RRF uses `rrf_k=10`. Convex combination uses `cc_alpha=0.75` on per-query min-max normalized scores, with weight 0.25 for BM25 and 0.75 for BGE-base. Each method combines the top 100 candidates from each retriever.
 
 Follow the [Conda setup in the root README](../README.md#install-dependencies). Run these commands from the repository root in the activated environment.
 
 ```sh
 python3 -m scifact_search.cli prepare
-python3 -m scifact_search.cli index-bm25
+python3 -m scifact_search.cli index-bm25 --reuse-existing
 python3 scripts/export_hybrid_dev.py --output-dir runs
 ```
 

@@ -1,8 +1,8 @@
 import csv
-from datetime import datetime, timezone
-from importlib.metadata import version
 import json
 import math
+from datetime import datetime, timezone
+from importlib.metadata import version
 from pathlib import Path
 
 from .dataset import SciFactDataset
@@ -10,13 +10,20 @@ from .evaluation import METRIC_NAMES, evaluate_run, evaluation_qrels, write_eval
 from .models import Split
 from .runs import write_trec_run
 
-
 DEFAULT_MU_VALUES = (10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000)
 SELECTION_METRIC = "nDCG@10"
 
 
-def run_qld(dataset: SciFactDataset, index_dir: Path, output: Path, *,
-            split: Split, mu: float, top_k: int = 100, judged_only: bool = False) -> Path:
+def run_qld(
+    dataset: SciFactDataset,
+    index_dir: Path,
+    output: Path,
+    *,
+    split: Split,
+    mu: float,
+    top_k: int = 100,
+    judged_only: bool = False,
+) -> Path:
     from .retrieval.qld import QLDRetriever
 
     queries = list(dataset.iter_queries(split))
@@ -41,8 +48,9 @@ def run_qld(dataset: SciFactDataset, index_dir: Path, output: Path, *,
     return Path(output)
 
 
-def tune_qld(raw_dir: Path, index_dir: Path, output_dir: Path, *,
-             mu_values=DEFAULT_MU_VALUES) -> dict:
+def tune_qld(
+    raw_dir: Path, index_dir: Path, output_dir: Path, *, mu_values=DEFAULT_MU_VALUES
+) -> dict:
     mus = sorted(set(float(mu) for mu in mu_values))
     if not mus or any(not math.isfinite(mu) or mu <= 0 for mu in mus):
         raise ValueError("Provide at least one finite, positive mu value.")
@@ -59,12 +67,12 @@ def tune_qld(raw_dir: Path, index_dir: Path, output_dir: Path, *,
     for mu in mus:
         mu_text = str(mu).removesuffix(".0")
         run_file = output_dir / "runs" / f"qld-mu-{mu_text}-train.trec"
-        run_qld(dataset, index_dir, run_file, split="train", mu=mu,
-                top_k=100, judged_only=True)
+        run_qld(dataset, index_dir, run_file, split="train", mu=mu, top_k=100, judged_only=True)
         evaluation = evaluate_run(run_file, qrels, "train")
         evaluations.append(evaluation)
-        scores.append({"mu": mu, "num_claims": len(qrels), "depth": evaluation.depth,
-                       **evaluation.summary})
+        scores.append(
+            {"mu": mu, "num_claims": len(qrels), "depth": evaluation.depth, **evaluation.summary}
+        )
         print(f"mu={mu:g}: {SELECTION_METRIC}={scores[-1][SELECTION_METRIC]:.6f}", flush=True)
 
     with (output_dir / "mu_scores.csv").open("w", encoding="utf-8", newline="") as file:

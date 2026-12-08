@@ -25,15 +25,25 @@ class FakeEncoder:
         self.default_prompt = default_prompt
         self.calls = []
 
-    def encode(self, sentences, *, prompt=None, batch_size=32, normalize_embeddings=False,
-               convert_to_numpy=True, show_progress_bar=False):
+    def encode(
+        self,
+        sentences,
+        *,
+        prompt=None,
+        batch_size=32,
+        normalize_embeddings=False,
+        convert_to_numpy=True,
+        show_progress_bar=False,
+    ):
         if prompt is None and self.default_prompt is not None:
             prompt = self.default_prompt
         texts = [(prompt or "") + s for s in sentences]
-        self.calls.append({"texts": texts, "batch_size": batch_size,
-                           "normalize": normalize_embeddings})
+        self.calls.append(
+            {"texts": texts, "batch_size": batch_size, "normalize": normalize_embeddings}
+        )
         out = np.array([self._vector(t) for t in texts], dtype=np.float32).reshape(
-            len(texts), self.dimension)
+            len(texts), self.dimension
+        )
         if normalize_embeddings:
             out /= np.linalg.norm(out, axis=1, keepdims=True)
         return out
@@ -46,23 +56,33 @@ class FakeEncoder:
 
 
 FAKE_CONFIG = EncoderConfig(
-    name="fake", model_id="fake/model", max_seq_length=16, dimension=3, revision="0" * 40,
-    query_prefix="q: ", document_prefix="d: ", normalize=False,
+    name="fake",
+    model_id="fake/model",
+    max_seq_length=16,
+    dimension=3,
+    revision="0" * 40,
+    query_prefix="q: ",
+    document_prefix="d: ",
+    normalize=False,
 )
 
 
 def make_abstract(doc_id, title, *sentences):
-    return Abstract(doc_id=doc_id, title=title,
-                    sentences=tuple(Sentence(i, s) for i, s in enumerate(sentences)),
-                    structured=False)
+    return Abstract(
+        doc_id=doc_id,
+        title=title,
+        sentences=tuple(Sentence(i, s) for i, s in enumerate(sentences)),
+        structured=False,
+    )
 
 
 def write_corpus(path: Path, abstracts) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
         for abstract in sorted(abstracts.values(), key=lambda a: int(a.doc_id)):
-            f.write(json.dumps({"id": abstract.doc_id,
-                                "contents": _render_document(abstract)}) + "\n")
+            f.write(
+                json.dumps({"id": abstract.doc_id, "contents": _render_document(abstract)}) + "\n"
+            )
     return path
 
 
@@ -87,8 +107,13 @@ def corpus_file(tmp_path, abstracts):
 
 @pytest.fixture
 def fake_model(abstracts):
-    doc_vectors = {"1": [1, 0, 0], "2": [0, 1, 0], "9": [0.5, 0.5, 0],
-                   "10": [0.5, 0.5, 0], "11": [0.5, 0.5, 0]}
+    doc_vectors = {
+        "1": [1, 0, 0],
+        "2": [0, 1, 0],
+        "9": [0.5, 0.5, 0],
+        "10": [0.5, 0.5, 0],
+        "11": [0.5, 0.5, 0],
+    }
     vectors = {"d: " + _render_document(abstracts[d]): v for d, v in doc_vectors.items()}
     vectors["q: fever"] = [1, 0, 0]
     vectors["q: cholesterol"] = [0, 2, 0]

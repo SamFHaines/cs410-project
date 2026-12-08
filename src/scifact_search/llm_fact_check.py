@@ -141,15 +141,11 @@ def assess_abstract(
         reasoning=Reasoning(effort=effort),
     )
     if response.status != "completed":
-        raise ValueError(
-            f"Status {response.status} returned for document {abstract.doc_id}"
-        )
+        raise ValueError(f"Status {response.status} returned for document {abstract.doc_id}")
     assessment = response.output_parsed
     if assessment is None:
         raise ValueError(f"No assessment returned for document {abstract.doc_id}")
-    invalid_indices = set(assessment.sentence_indices) - {
-        s.index for s in abstract.sentences
-    }
+    invalid_indices = set(assessment.sentence_indices) - {s.index for s in abstract.sentences}
     if invalid_indices:
         raise ValueError(
             f"Document {abstract.doc_id} cited missing sentence indices {invalid_indices}"
@@ -157,9 +153,7 @@ def assess_abstract(
     return AssessmentResult(
         stance=assessment.stance,
         explanation=assessment.explanation,
-        evidence=tuple(
-            s for s in abstract.sentences if s.index in assessment.sentence_indices
-        ),
+        evidence=tuple(s for s in abstract.sentences if s.index in assessment.sentence_indices),
     )
 
 
@@ -183,9 +177,7 @@ def verify_claim(
     to_return = []
     for i, hit in enumerate(search_results, 1):
         try:
-            assessment = assess_abstract(
-                claim, hit.abstract, client, model, effort, use_examples
-            )
+            assessment = assess_abstract(claim, hit.abstract, client, model, effort, use_examples)
         except ValueError as e:
             to_return.append(
                 VerifiedClaimResult(

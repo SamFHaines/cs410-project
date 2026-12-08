@@ -2,6 +2,7 @@ import json
 
 import numpy as np
 import pytest
+from conftest import FAKE_CONFIG, FakeEncoder, make_abstract, write_corpus
 
 from scifact_search import cli
 from scifact_search.dataset import SciFactDataset
@@ -24,15 +25,20 @@ from scifact_search.retrieval.encoders import (
     get_encoder_config,
 )
 
-from conftest import FAKE_CONFIG, FakeEncoder, make_abstract, write_corpus
-
 
 def fake_tokenizer(text, **kwargs):
     return {"input_ids": ["[CLS]", *text.split(), "[SEP]"]}
 
 
-LONG = make_abstract("1", "Long", "alpha beta gamma.", "delta epsilon zeta.", "eta theta iota.",
-                     "kappa lambda mu.", "nu xi omicron.")
+LONG = make_abstract(
+    "1",
+    "Long",
+    "alpha beta gamma.",
+    "delta epsilon zeta.",
+    "eta theta iota.",
+    "kappa lambda mu.",
+    "nu xi omicron.",
+)
 SHORT = make_abstract("2", "Short", "one two.")
 EDGE = make_abstract("3", "Edge", "a b c.", "d e f.", "g h i.", "j k l.")
 
@@ -67,9 +73,17 @@ def opened(tmp_path, long_abstracts, passage_model, monkeypatch):
     corpus = write_corpus(tmp_path / "corpus.jsonl", long_abstracts)
 
     def open_mode(mode, window=2):
-        return open_passage_retriever(corpus, tmp_path / "dense", tmp_path / "passages",
-                                      long_abstracts, "fake", mode=mode, window=window,
-                                      model=passage_model)
+        return open_passage_retriever(
+            corpus,
+            tmp_path / "dense",
+            tmp_path / "passages",
+            long_abstracts,
+            "fake",
+            mode=mode,
+            window=window,
+            model=passage_model,
+        )
+
     return open_mode
 
 
@@ -80,7 +94,8 @@ def test_split_into_passages():
         "Long nu xi omicron.",
     ]
     assert split_into_passages(LONG, 2, num_sentences=3) == [
-        "Long alpha beta gamma. delta epsilon zeta.", "Long eta theta iota.",
+        "Long alpha beta gamma. delta epsilon zeta.",
+        "Long eta theta iota.",
     ]
 
 
@@ -111,9 +126,16 @@ def test_cut_in_first_sentence_keeps_one_sentence_in_head(tmp_path, passage_mode
 
     monkeypatch.setattr(dense, "get_encoder_config", lambda name: FAKE_CONFIG)
     corpus = write_corpus(tmp_path / "corpus.jsonl", abstracts)
-    retriever, _ = open_passage_retriever(corpus, tmp_path / "dense", tmp_path / "passages",
-                                          abstracts, "fake", mode="long-head", window=2,
-                                          model=passage_model)
+    retriever, _ = open_passage_retriever(
+        corpus,
+        tmp_path / "dense",
+        tmp_path / "passages",
+        abstracts,
+        "fake",
+        mode="long-head",
+        window=2,
+        model=passage_model,
+    )
     retriever.close()
     _, passage_ids, manifest = load_dense_index(tmp_path / "passages" / "fake" / "w2-head")
     head = [("6#0", "Wide " + " ".join(f"w{i}" for i in range(20)))]
@@ -170,8 +192,13 @@ def test_passage_indexes_live_under_their_own_root(opened, tmp_path):
 def test_passage_index_must_match_passages(opened, tmp_path, long_abstracts):
     retriever, _ = opened("long")
     with pytest.raises(ValueError, match="does not match"):
-        PassageRetriever(retriever.whole, tmp_path / "passages" / "fake" / "w2-full",
-                         [("1#0", "something else")], {"1"}, long_abstracts)
+        PassageRetriever(
+            retriever.whole,
+            tmp_path / "passages" / "fake" / "w2-full",
+            [("1#0", "something else")],
+            {"1"},
+            long_abstracts,
+        )
 
 
 def test_unknown_mode_rejected(opened):
@@ -200,23 +227,37 @@ def _write_jsonl(path, records):
 def raw_dir(tmp_path):
     raw = tmp_path / "raw"
     raw.mkdir()
-    _write_jsonl(raw / "corpus.jsonl", [
-        {"doc_id": int(a.doc_id), "title": a.title, "abstract": [s.text for s in a.sentences],
-         "structured": False} for a in (LONG, SHORT, EDGE)
-    ])
+    _write_jsonl(
+        raw / "corpus.jsonl",
+        [
+            {
+                "doc_id": int(a.doc_id),
+                "title": a.title,
+                "abstract": [s.text for s in a.sentences],
+                "structured": False,
+            }
+            for a in (LONG, SHORT, EDGE)
+        ],
+    )
 
     def ev(*sentences):
         return [{"sentences": list(sentences), "label": "SUPPORT"}]
 
-    _write_jsonl(raw / "claims_dev.jsonl", [
-        {"id": 3, "claim": "Past the cut.", "cited_doc_ids": [1], "evidence": {"1": ev(4)}},
-        {"id": 5, "claim": "Short only.", "cited_doc_ids": [2], "evidence": {"2": ev(0)}},
-        {"id": 7, "claim": "Both sides.", "cited_doc_ids": [1], "evidence": {"1": ev(0, 4)}},
-        {"id": 9, "claim": "Before the cut.", "cited_doc_ids": [1], "evidence": {"1": ev(1)}},
-    ])
-    _write_jsonl(raw / "claims_train.jsonl", [
-        {"id": 1, "claim": "Train.", "cited_doc_ids": [2], "evidence": {"2": ev(0)}},
-    ])
+    _write_jsonl(
+        raw / "claims_dev.jsonl",
+        [
+            {"id": 3, "claim": "Past the cut.", "cited_doc_ids": [1], "evidence": {"1": ev(4)}},
+            {"id": 5, "claim": "Short only.", "cited_doc_ids": [2], "evidence": {"2": ev(0)}},
+            {"id": 7, "claim": "Both sides.", "cited_doc_ids": [1], "evidence": {"1": ev(0, 4)}},
+            {"id": 9, "claim": "Before the cut.", "cited_doc_ids": [1], "evidence": {"1": ev(1)}},
+        ],
+    )
+    _write_jsonl(
+        raw / "claims_train.jsonl",
+        [
+            {"id": 1, "claim": "Train.", "cited_doc_ids": [2], "evidence": {"2": ev(0)}},
+        ],
+    )
     _write_jsonl(raw / "claims_test.jsonl", [{"id": 20, "claim": "Test."}])
     return raw
 
@@ -224,6 +265,7 @@ def raw_dir(tmp_path):
 def test_claim_subsets(raw_dir):
     dataset = SciFactDataset(raw_dir)
     from scifact_search.evaluation import evaluation_qrels
+
     subsets = claim_subsets(dataset.claims["dev"], evaluation_qrels(dataset, "dev"), {"1": 4})
     assert subsets == {
         "all": {"3", "5", "7", "9"},
@@ -243,21 +285,28 @@ INDEX = {"model_id": "m", "max_seq_length": 16, "document_prefix": "d: ", "texts
 
 
 def _write_run(path, ranking, **sidecar):
-    lines = [f"{q} Q0 {d} {r} {10 - r} t" for q, docs in ranking.items()
-             for r, d in enumerate(docs, start=1)]
+    lines = [
+        f"{q} Q0 {d} {r} {10 - r} t"
+        for q, docs in ranking.items()
+        for r, d in enumerate(docs, start=1)
+    ]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     path.with_name(path.name + ".json").write_text(
-        json.dumps({"split": "dev", "index": INDEX, **sidecar}), encoding="utf-8")
+        json.dumps({"split": "dev", "index": INDEX, **sidecar}), encoding="utf-8"
+    )
     return path
 
 
 def test_compare_runs(tmp_path, raw_dir):
     dataset = SciFactDataset(raw_dir)
-    baseline = _write_run(tmp_path / "base.trec",
-                          {"3": ["2", "1"], "5": ["2"], "7": ["1"], "9": ["2", "3", "1"]})
-    split = _write_run(tmp_path / "long.trec",
-                       {"3": ["1", "2"], "5": ["1", "2"], "7": ["1"], "9": ["2", "3", "1"]},
-                       truncation_points={"1": 4})
+    baseline = _write_run(
+        tmp_path / "base.trec", {"3": ["2", "1"], "5": ["2"], "7": ["1"], "9": ["2", "3", "1"]}
+    )
+    split = _write_run(
+        tmp_path / "long.trec",
+        {"3": ["1", "2"], "5": ["1", "2"], "7": ["1"], "9": ["2", "3", "1"]},
+        truncation_points={"1": 4},
+    )
     rows = {r["subset"]: r for r in compare_runs(baseline, [split], dataset, "dev")}
 
     assert rows["all"]["num_claims"] == 4
@@ -308,8 +357,16 @@ def test_ablation_configs():
 
 def test_fingerprint_keys():
     assert set(fingerprint(FAKE_CONFIG, "hash")) == {
-        "format_version", "texts_sha256", "name", "model_id", "revision", "max_seq_length",
-        "dimension", "query_prefix", "document_prefix", "normalize",
+        "format_version",
+        "texts_sha256",
+        "name",
+        "model_id",
+        "revision",
+        "max_seq_length",
+        "dimension",
+        "query_prefix",
+        "document_prefix",
+        "normalize",
     }
 
 
@@ -319,13 +376,32 @@ def test_run_dense_split_cli(tmp_path, raw_dir, passage_model, monkeypatch):
     prepared = tmp_path / "prepared"
     assert cli.main(["prepare", "--raw-dir", str(raw_dir), "--output-dir", str(prepared)]) == 0
     output = tmp_path / "run.trec"
-    assert cli.main([
-        "run-dense-split", "--model", "minilm", "--split", "dev", "--mode", "long",
-        "--window", "2", "--raw-dir", str(raw_dir),
-        "--collection-file", str(prepared / "collection" / "corpus.jsonl"),
-        "--index-root", str(tmp_path / "dense"), "--passage-root", str(tmp_path / "passages"),
-        "--output", str(output),
-    ]) == 0
+    assert (
+        cli.main(
+            [
+                "run-dense-split",
+                "--model",
+                "minilm",
+                "--split",
+                "dev",
+                "--mode",
+                "long",
+                "--window",
+                "2",
+                "--raw-dir",
+                str(raw_dir),
+                "--collection-file",
+                str(prepared / "collection" / "corpus.jsonl"),
+                "--index-root",
+                str(tmp_path / "dense"),
+                "--passage-root",
+                str(tmp_path / "passages"),
+                "--output",
+                str(output),
+            ]
+        )
+        == 0
+    )
 
     metadata = json.loads(output.with_name("run.trec.json").read_text())
     assert metadata["mode"] == "long" and metadata["window"] == 2

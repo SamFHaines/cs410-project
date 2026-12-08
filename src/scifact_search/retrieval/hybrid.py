@@ -47,9 +47,7 @@ class HybridRetriever(Retriever):
             or cc_alpha < 0
             or cc_alpha > 1
         ):
-            raise ValueError(
-                "cc_alpha must be a finite number between 0 and 1 (inclusive)"
-            )
+            raise ValueError("cc_alpha must be a finite number between 0 and 1 (inclusive)")
         self.cc_alpha = cc_alpha
 
     def _search_rrf(
@@ -70,9 +68,7 @@ class HybridRetriever(Retriever):
                     ),
                 )
             )
-        return sorted(
-            to_return, key=lambda h: (h.score, h.abstract.doc_id), reverse=True
-        )[:top_k]
+        return sorted(to_return, key=lambda h: (h.score, h.abstract.doc_id), reverse=True)[:top_k]
 
     def _search_cc(
         self, combined_results: Mapping[Abstract, _CombinedResult], top_k: int
@@ -101,8 +97,7 @@ class HybridRetriever(Retriever):
             lexical_score = combined_results[abstract]["lexical_score"]
             dense_score = combined_results[abstract]["dense_score"]
             lexical_score_std = (
-                (lexical_score - min_lexical_score)
-                / (max_lexical_score - min_lexical_score)
+                (lexical_score - min_lexical_score) / (max_lexical_score - min_lexical_score)
                 if lexical_score is not None and max_lexical_score > min_lexical_score
                 else 0.0
             )
@@ -114,13 +109,10 @@ class HybridRetriever(Retriever):
             to_return.append(
                 SearchHit(
                     abstract,
-                    (1 - self.cc_alpha) * lexical_score_std
-                    + self.cc_alpha * dense_score_std,
+                    (1 - self.cc_alpha) * lexical_score_std + self.cc_alpha * dense_score_std,
                 )
             )
-        return sorted(
-            to_return, key=lambda h: (h.score, h.abstract.doc_id), reverse=True
-        )[:top_k]
+        return sorted(to_return, key=lambda h: (h.score, h.abstract.doc_id), reverse=True)[:top_k]
 
     def search(self, query: str, *, top_k: int = 10) -> list[SearchHit]:
         if type(top_k) is not int or top_k < 1:
@@ -144,13 +136,9 @@ class HybridRetriever(Retriever):
             )
         }
         for i, hit in enumerate(lexical_results, start=1):
-            combined_results[hit.abstract].update(
-                {"lexical_rank": i, "lexical_score": hit.score}
-            )
+            combined_results[hit.abstract].update({"lexical_rank": i, "lexical_score": hit.score})
         for i, hit in enumerate(dense_results, start=1):
-            combined_results[hit.abstract].update(
-                {"dense_rank": i, "dense_score": hit.score}
-            )
+            combined_results[hit.abstract].update({"dense_rank": i, "dense_score": hit.score})
 
         match self.method:
             case "rrf":
@@ -158,6 +146,4 @@ class HybridRetriever(Retriever):
             case "cc":
                 return self._search_cc(combined_results, top_k)
             case _:
-                raise ValueError(
-                    f"Invalid method '{self.method}', expected 'cc' or 'rrf'"
-                )
+                raise ValueError(f"Invalid method '{self.method}', expected 'cc' or 'rrf'")

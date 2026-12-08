@@ -1,32 +1,31 @@
-from collections.abc import Iterable
-from datetime import datetime, timezone
 import hashlib
-from importlib.metadata import PackageNotFoundError, version
 import json
 import os
-from pathlib import Path
 import shutil
 import tempfile
+from collections.abc import Iterable
+from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 
 from .retrieval.encoders import Encoder, EncoderConfig, encode_texts, load_encoder
 
-
 FORMAT_VERSION = 1
 DENSE_MANIFEST = "dense-index.json"  # fingerprint + informational build details
-EMBEDDINGS_FILE = "embeddings.npy"   # float32, one row per document, corpus-file order
-DOC_IDS_FILE = "doc_ids.json"        # row i -> doc id
+EMBEDDINGS_FILE = "embeddings.npy"  # float32, one row per document, corpus-file order
+DOC_IDS_FILE = "doc_ids.json"  # row i -> doc id
 
 IndexStatus = Literal["missing", "stale", "current"]
 
-'''
+"""
 INPUT: corpus.jsonl (same file BM25 indexes)
     {"id": "####", "contents": title and abstract combined together}
 OUTPUT: <index_root>/<model name>/{embeddings.npy, doc_ids.json, dense-index.json}
     Rebuilt whenever the fingerprint (model settings + document text) changes.
-'''
+"""
 
 
 def read_collection(collection_file: Path) -> list[tuple[str, str]]:
@@ -44,8 +43,11 @@ def read_collection(collection_file: Path) -> list[tuple[str, str]]:
                 record = json.loads(line)
             except json.JSONDecodeError as e:
                 raise ValueError(f"Malformed JSON on line {line_num} of {collection_file}") from e
-            if (not isinstance(record, dict) or type(record.get("id")) is not str
-                    or type(record.get("contents")) is not str):
+            if (
+                not isinstance(record, dict)
+                or type(record.get("id")) is not str
+                or type(record.get("contents")) is not str
+            ):
                 raise ValueError(f"Expected string 'id' and 'contents' on line {line_num}")
             if record["id"] in seen:
                 raise ValueError(f"Document {record['id']} appears twice in {collection_file}")
@@ -119,8 +121,11 @@ def _files_consistent(index_dir: Path, manifest: dict[str, Any]) -> bool:
     except (OSError, ValueError):
         return False
     num_documents = manifest.get("num_documents")
-    return (shape == (num_documents, manifest.get("dimension"))
-            and isinstance(doc_ids, list) and len(doc_ids) == num_documents)
+    return (
+        shape == (num_documents, manifest.get("dimension"))
+        and isinstance(doc_ids, list)
+        and len(doc_ids) == num_documents
+    )
 
 
 def _status(index_dir: Path, expected: dict[str, Any]) -> IndexStatus:
@@ -171,20 +176,41 @@ def _swap_into_place(new_dir: Path, index_dir: Path) -> None:
         shutil.rmtree(old_dir, ignore_errors=True)
 
 
-def build_dense_index(collection_file: Path, index_dir: Path, config: EncoderConfig, *,
-                      model: Encoder | None = None, device: str | None = None,
-                      batch_size: int = 32, force: bool = False,
-                      show_progress: bool = False) -> tuple[Path, bool]:
+def build_dense_index(
+    collection_file: Path,
+    index_dir: Path,
+    config: EncoderConfig,
+    *,
+    model: Encoder | None = None,
+    device: str | None = None,
+    batch_size: int = 32,
+    force: bool = False,
+    show_progress: bool = False,
+) -> tuple[Path, bool]:
     """Return (index_dir, rebuilt). Does nothing if the existing index is current."""
-    return build_embeddings_index(read_collection(collection_file), index_dir, config,
-                                  model=model, device=device, batch_size=batch_size,
-                                  force=force, show_progress=show_progress)
+    return build_embeddings_index(
+        read_collection(collection_file),
+        index_dir,
+        config,
+        model=model,
+        device=device,
+        batch_size=batch_size,
+        force=force,
+        show_progress=show_progress,
+    )
 
 
-def build_embeddings_index(documents: list[tuple[str, str]], index_dir: Path,
-                           config: EncoderConfig, *, model: Encoder | None = None,
-                           device: str | None = None, batch_size: int = 32,
-                           force: bool = False, show_progress: bool = False) -> tuple[Path, bool]:
+def build_embeddings_index(
+    documents: list[tuple[str, str]],
+    index_dir: Path,
+    config: EncoderConfig,
+    *,
+    model: Encoder | None = None,
+    device: str | None = None,
+    batch_size: int = 32,
+    force: bool = False,
+    show_progress: bool = False,
+) -> tuple[Path, bool]:
     index_dir = Path(index_dir).resolve()
     if not documents:
         raise ValueError("Cannot build an index from no documents.")
@@ -205,12 +231,17 @@ def build_embeddings_index(documents: list[tuple[str, str]], index_dir: Path,
     try:
         temp_dir.chmod(0o755)  # mkdtemp creates 0700; match the other index directories
         embeddings = encode_texts(
-            model, [text for _, text in documents], prefix=config.document_prefix,
-            normalize=config.normalize, batch_size=batch_size, show_progress=show_progress,
+            model,
+            [text for _, text in documents],
+            prefix=config.document_prefix,
+            normalize=config.normalize,
+            batch_size=batch_size,
+            show_progress=show_progress,
         )
         if embeddings.shape[1] != config.dimension:
             raise ValueError(
-                f"Encoder produced {embeddings.shape[1]} dimensions; config says {config.dimension}."
+                f"Encoder produced {embeddings.shape[1]} dimensions; "
+                f"config says {config.dimension}."
             )
         np.save(temp_dir / EMBEDDINGS_FILE, embeddings)
         (temp_dir / DOC_IDS_FILE).write_text(

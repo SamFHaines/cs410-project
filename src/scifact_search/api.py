@@ -3,6 +3,7 @@
 Run from the project root with:
     uvicorn scifact_search.api:app --app-dir src --reload
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -15,21 +16,31 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Literal
 
+from dotenv import dotenv_values
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 
-PROJECT_ROOT = Path(os.environ.get("SCIFACT_PROJECT_ROOT", Path(__file__).resolve().parents[2])).resolve()
+def _load_llm_settings(env_file: Path) -> tuple[str, str]:
+    values = dotenv_values(env_file)
+    return (
+        os.environ.get("SCIFACT_LLM_MODEL", values.get("SCIFACT_LLM_MODEL") or "gpt-6.1-terra"),
+        os.environ.get("SCIFACT_LLM_EFFORT", values.get("SCIFACT_LLM_EFFORT") or "low"),
+    )
+
+
+PROJECT_ROOT = Path(
+    os.environ.get("SCIFACT_PROJECT_ROOT", Path(__file__).resolve().parents[2])
+).resolve()
 RAW_DIR = Path(os.environ.get("SCIFACT_RAW_DIR", PROJECT_ROOT / "data/raw/scifact"))
 BM25_INDEX = Path(os.environ.get("SCIFACT_BM25_INDEX", PROJECT_ROOT / "indexes/bm25"))
 DENSE_INDEX_ROOT = Path(os.environ.get("SCIFACT_DENSE_INDEX", PROJECT_ROOT / "indexes/dense"))
 DENSE_MODEL_NAME = os.environ.get("SCIFACT_DENSE_MODEL", "bge-base")
 DENSE_DEVICE = os.environ.get("SCIFACT_DENSE_DEVICE", "cpu")
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
-LLM_MODEL = os.environ.get("SCIFACT_LLM_MODEL", "gpt-6.1-terra")
-LLM_EFFORT = os.environ.get("SCIFACT_LLM_EFFORT", "low")
+LLM_MODEL, LLM_EFFORT = _load_llm_settings(PROJECT_ROOT / ".env")
 
 
 # Fixed, judged SciFact dev claims used by the Performance Overview.
@@ -69,8 +80,6 @@ verify_lock = threading.Lock()
 def _openai_key() -> str | None:
     if os.environ.get("OPENAI_API_KEY"):
         return os.environ["OPENAI_API_KEY"]
-    from dotenv import dotenv_values
-
     return dotenv_values(PROJECT_ROOT / ".env").get("OPENAI_API_KEY")
 
 
@@ -106,8 +115,9 @@ def _initialize() -> None:
         state["errors"]["qld"] = f"{type(exc).__name__}: {exc}"
 
     try:
-        from .retrieval.encoders import get_encoder_config
         from .dense_indexing import _files_consistent, read_manifest
+        from .retrieval.encoders import get_encoder_config
+
         config = get_encoder_config(DENSE_MODEL_NAME)
         index_dir = DENSE_INDEX_ROOT / config.name
         manifest = read_manifest(index_dir)
@@ -132,6 +142,7 @@ def _get_dense():
             raise RuntimeError(state["errors"].get("dataset", "SciFact dataset did not load."))
         from .retrieval.dense import DenseRetriever
         from .retrieval.encoders import get_encoder_config
+
         config = get_encoder_config(DENSE_MODEL_NAME)
         index_dir = DENSE_INDEX_ROOT / config.name
         try:
@@ -163,6 +174,7 @@ def _get_retriever(method: str):
         dense = _get_dense()
         if state["hybrid"] is None:
             from .retrieval.hybrid import HybridRetriever
+
             state["hybrid"] = HybridRetriever(state["bm25"], dense, method="rrf")
         retriever = state["hybrid"]
     if retriever is None:
@@ -200,8 +212,8 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="SciFact Retrieval API", version="1.0.0", lifespan=lifespan)
 
 
-@app.get("/api/status")
-def get_status():
+@app.get("/api/status", response_model=None)
+def get_status() -> dict[str, object]:
     dataset = state["dataset"]
     return {
         "ready": dataset is not None,
@@ -220,8 +232,8 @@ def get_status():
     }
 
 
-@app.post("/api/search")
-def search(request: SearchRequest):
+@app.post("/api/search", response_model=None)
+def search(request: SearchRequest) -> dict[str, object]:
     query = request.query.strip()
     if not query:
         raise HTTPException(status_code=422, detail="Enter a non-empty search query.")
@@ -252,8 +264,8 @@ def search(request: SearchRequest):
     }
 
 
-@app.get("/api/benchmark/{topic}")
-def benchmark(topic: str):
+@app.get("/api/benchmark/{topic}", response_model=None)
+def benchmark(topic: str) -> dict[str, object]:
     """Evaluate all four retrievers against one fixed, judged SciFact dev claim."""
     topic_key = topic.strip().casefold()
     topic_config = BENCHMARK_TOPICS.get(topic_key)
@@ -262,20 +274,25 @@ def benchmark(topic: str):
 
     dataset = state["dataset"]
     if dataset is None:
-        raise HTTPException(503, detail=state["errors"].get("dataset", "SciFact dataset did not load."))
+        raise HTTPException(
+            503, detail=state["errors"].get("dataset", "SciFact dataset did not load.")
+        )
 
     claim_id = topic_config["claim_id"]
     claim = dataset.claims["dev"].get(claim_id)
     if claim is None:
-        raise HTTPException(500, detail=f"Benchmark claim {claim_id} is missing from the dev split.")
+        raise HTTPException(
+            500, detail=f"Benchmark claim {claim_id} is missing from the dev split."
+        )
 
     qrels = dataset.qrels("dev").get(claim_id, {})
     if not qrels:
         raise HTTPException(500, detail=f"Benchmark claim {claim_id} has no relevance judgments.")
 
     # Reuse the metric definitions already used by the project's evaluation module.
-    from .evaluation import METRICS, METRIC_NAMES
     import ir_measures
+
+    from .evaluation import METRIC_NAMES, METRICS
 
     method_results = {}
     for method in BENCHMARK_METHODS:
@@ -311,8 +328,8 @@ def benchmark(topic: str):
     }
 
 
-@app.post("/api/verify")
-def verify(request: VerifyRequest):
+@app.post("/api/verify", response_model=None)
+def verify(request: VerifyRequest) -> dict[str, object]:
     claim = request.claim.strip()
     if not claim:
         raise HTTPException(status_code=422, detail="Enter a non-empty claim.")
@@ -320,10 +337,14 @@ def verify(request: VerifyRequest):
     if not key:
         raise HTTPException(
             status_code=503,
-            detail="Fact checking needs OPENAI_API_KEY in the environment or the project's .env file.",
+            detail=(
+                "Fact checking needs OPENAI_API_KEY in the environment or the project's .env file."
+            ),
         )
     if not verify_lock.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="A fact check is already running. Try again when it finishes.")
+        raise HTTPException(
+            status_code=429, detail="A fact check is already running. Try again when it finishes."
+        )
     try:
         from openai import OpenAIError
 
@@ -349,7 +370,8 @@ def verify(request: VerifyRequest):
             status = getattr(exc, "status_code", None)
             raise HTTPException(
                 status_code=502,
-                detail=f"The OpenAI request failed: {type(exc).__name__}" + (f" (HTTP {status})" if status else ""),
+                detail=f"The OpenAI request failed: {type(exc).__name__}"
+                + (f" (HTTP {status})" if status else ""),
             ) from None
     finally:
         verify_lock.release()
@@ -362,7 +384,7 @@ def verify(request: VerifyRequest):
 
 
 @app.get("/", include_in_schema=False)
-def frontend():
+def frontend() -> FileResponse:
     return FileResponse(FRONTEND_DIR / "index.html")
 
 

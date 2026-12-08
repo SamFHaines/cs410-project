@@ -27,28 +27,56 @@ def _metadata(run_file):
 def raw_dir(tmp_path):
     raw = tmp_path / "raw"
     raw.mkdir()
-    _write_jsonl(raw / "corpus.jsonl", [
-        {"doc_id": doc_id, "title": f"Document {doc_id}", "abstract": [f"Text {doc_id}."],
-         "structured": False}
-        for doc_id in range(1, 11)
-    ])
+    _write_jsonl(
+        raw / "corpus.jsonl",
+        [
+            {
+                "doc_id": doc_id,
+                "title": f"Document {doc_id}",
+                "abstract": [f"Text {doc_id}."],
+                "structured": False,
+            }
+            for doc_id in range(1, 11)
+        ],
+    )
     support = [{"sentences": [0], "label": "SUPPORT"}]
-    _write_jsonl(raw / "claims_train.jsonl", [
-        {"id": 1, "claim": "Train claim with three relevant documents.",
-         "cited_doc_ids": [1, 2, 3], "evidence": {str(i): support for i in (1, 2, 3)}},
-        {"id": 2, "claim": "Train claim with one relevant document.",
-         "cited_doc_ids": [4], "evidence": {"4": support}},
-        # A citation without evidence is still unjudged.
-        {"id": 3, "claim": "Unjudged train claim.", "cited_doc_ids": [5], "evidence": {}},
-    ])
-    _write_jsonl(raw / "claims_dev.jsonl", [
-        {"id": 10, "claim": "Judged dev claim.", "cited_doc_ids": [5],
-         "evidence": {"5": support}},
-        {"id": 11, "claim": "Unjudged dev claim.", "cited_doc_ids": [], "evidence": {}},
-    ])
-    _write_jsonl(raw / "claims_test.jsonl", [
-        {"id": 20, "claim": "Test claim without annotations."},
-    ])
+    _write_jsonl(
+        raw / "claims_train.jsonl",
+        [
+            {
+                "id": 1,
+                "claim": "Train claim with three relevant documents.",
+                "cited_doc_ids": [1, 2, 3],
+                "evidence": {str(i): support for i in (1, 2, 3)},
+            },
+            {
+                "id": 2,
+                "claim": "Train claim with one relevant document.",
+                "cited_doc_ids": [4],
+                "evidence": {"4": support},
+            },
+            # A citation without evidence is still unjudged.
+            {"id": 3, "claim": "Unjudged train claim.", "cited_doc_ids": [5], "evidence": {}},
+        ],
+    )
+    _write_jsonl(
+        raw / "claims_dev.jsonl",
+        [
+            {
+                "id": 10,
+                "claim": "Judged dev claim.",
+                "cited_doc_ids": [5],
+                "evidence": {"5": support},
+            },
+            {"id": 11, "claim": "Unjudged dev claim.", "cited_doc_ids": [], "evidence": {}},
+        ],
+    )
+    _write_jsonl(
+        raw / "claims_test.jsonl",
+        [
+            {"id": 20, "claim": "Test claim without annotations."},
+        ],
+    )
     return raw
 
 
@@ -74,8 +102,10 @@ def fake_qld(monkeypatch):
         def search(self, query, *, top_k):
             state.calls.append((self.mu, query, top_k))
             ranking = state.ranking(self.mu, query) if state.ranking else list(self.abstracts)
-            return [SearchHit(self.abstracts[doc_id], 100.0 - rank)
-                    for rank, doc_id in enumerate(ranking[:top_k])]
+            return [
+                SearchHit(self.abstracts[doc_id], 100.0 - rank)
+                for rank, doc_id in enumerate(ranking[:top_k])
+            ]
 
     module = ModuleType("scifact_search.retrieval.qld")
     module.QLDRetriever = FakeQLD
@@ -84,23 +114,47 @@ def fake_qld(monkeypatch):
     return state
 
 
-@pytest.mark.parametrize(("split", "query_ids", "query_texts"), [
-    ("train", {"1", "2", "3"}, {
-        "Train claim with three relevant documents.",
-        "Train claim with one relevant document.",
-        "Unjudged train claim.",
-    }),
-    ("dev", {"10", "11"}, {"Judged dev claim.", "Unjudged dev claim."}),
-    ("test", {"20"}, {"Test claim without annotations."}),
-])
+@pytest.mark.parametrize(
+    ("split", "query_ids", "query_texts"),
+    [
+        (
+            "train",
+            {"1", "2", "3"},
+            {
+                "Train claim with three relevant documents.",
+                "Train claim with one relevant document.",
+                "Unjudged train claim.",
+            },
+        ),
+        ("dev", {"10", "11"}, {"Judged dev claim.", "Unjudged dev claim."}),
+        ("test", {"20"}, {"Test claim without annotations."}),
+    ],
+)
 def test_run_qld_cli_uses_requested_split_mu_and_depth(
-        tmp_path, raw_dir, fake_qld, split, query_ids, query_texts):
+    tmp_path, raw_dir, fake_qld, split, query_ids, query_texts
+):
     output = tmp_path / "runs" / f"{split}.trec"
     index_dir = tmp_path / "custom-index"
-    assert cli.main([
-        "run-qld", "--split", split, "--mu", "37.5", "--top-k", "2",
-        "--raw-dir", str(raw_dir), "--index-dir", str(index_dir), "--output", str(output),
-    ]) == 0
+    assert (
+        cli.main(
+            [
+                "run-qld",
+                "--split",
+                split,
+                "--mu",
+                "37.5",
+                "--top-k",
+                "2",
+                "--raw-dir",
+                str(raw_dir),
+                "--index-dir",
+                str(index_dir),
+                "--output",
+                str(output),
+            ]
+        )
+        == 0
+    )
 
     assert set(fake_qld.calls) == {(37.5, query, 2) for query in query_texts}
     assert len(fake_qld.calls) == len(query_ids)
@@ -120,14 +174,26 @@ def test_run_qld_cli_uses_requested_split_mu_and_depth(
     assert metadata["judged_only"] is False
 
 
-def test_tune_qld_cli_searches_only_judged_train_and_breaks_exact_ties(
-        tmp_path, raw_dir, fake_qld):
+def test_tune_qld_cli_searches_only_judged_train_and_breaks_exact_ties(tmp_path, raw_dir, fake_qld):
     output = tmp_path / "tuning"
     index_dir = tmp_path / "custom-index"
-    assert cli.main([
-        "tune-qld", "--raw-dir", str(raw_dir), "--index-dir", str(index_dir),
-        "--output-dir", str(output), "--mu-values", "250", "10",
-    ]) == 0
+    assert (
+        cli.main(
+            [
+                "tune-qld",
+                "--raw-dir",
+                str(raw_dir),
+                "--index-dir",
+                str(index_dir),
+                "--output-dir",
+                str(output),
+                "--mu-values",
+                "250",
+                "10",
+            ]
+        )
+        == 0
+    )
 
     expected_queries = {
         "Train claim with three relevant documents.",
@@ -138,8 +204,9 @@ def test_tune_qld_cli_searches_only_judged_train_and_breaks_exact_ties(
     }
     assert len(fake_qld.calls) == 4
     assert {retriever.mu for retriever in fake_qld.instances} == {10, 250}
-    assert all(retriever.index_dir == index_dir and retriever.closed
-               for retriever in fake_qld.instances)
+    assert all(
+        retriever.index_dir == index_dir and retriever.closed for retriever in fake_qld.instances
+    )
 
     runs = list((output / "runs").glob("*.trec"))
     assert len(runs) == 2
@@ -173,7 +240,8 @@ def _ranking_at_ranks(relevant_docs, relevant_ranks):
 
 
 def test_tuning_selects_unrounded_ndcg_even_when_report_rounds_to_a_tie(
-        tmp_path, raw_dir, fake_qld):
+    tmp_path, raw_dir, fake_qld
+):
     def ranking(mu, query):
         if query == "Train claim with three relevant documents.":
             return _ranking_at_ranks(["1", "2", "3"], [5, 6, 10] if mu == 10 else [7, 8, 10])
@@ -184,7 +252,10 @@ def test_tuning_selects_unrounded_ndcg_even_when_report_rounds_to_a_tie(
     fake_qld.ranking = ranking
     output = tmp_path / "precision"
     selection = qld_experiments.tune_qld(
-        raw_dir, tmp_path / "index", output, mu_values=[10, 250],
+        raw_dir,
+        tmp_path / "index",
+        output,
+        mu_values=[10, 250],
     )
 
     scores = {float(row["mu"]): row for row in _read_csv(output / "mu_scores.csv")}
@@ -202,31 +273,54 @@ def test_tuning_selects_unrounded_ndcg_even_when_report_rounds_to_a_tie(
 
 
 def test_tuning_existing_output_is_rejected_without_changing_files(
-        tmp_path, raw_dir, fake_qld, capsys):
+    tmp_path, raw_dir, fake_qld, capsys
+):
     output = tmp_path / "existing"
     (output / "runs").mkdir(parents=True)
     (output / "selection.json").write_bytes(b"original selection\n")
     (output / "runs" / "qld-mu-10-train.trec").write_bytes(b"original run\n")
 
     def contents():
-        return {path.relative_to(output): path.read_bytes()
-                for path in output.rglob("*") if path.is_file()}
+        return {
+            path.relative_to(output): path.read_bytes()
+            for path in output.rglob("*")
+            if path.is_file()
+        }
 
     before = contents()
-    assert cli.main([
-        "tune-qld", "--raw-dir", str(raw_dir), "--output-dir", str(output),
-        "--mu-values", "10",
-    ]) == 1
+    assert (
+        cli.main(
+            [
+                "tune-qld",
+                "--raw-dir",
+                str(raw_dir),
+                "--output-dir",
+                str(output),
+                "--mu-values",
+                "10",
+            ]
+        )
+        == 1
+    )
     assert "Error:" in capsys.readouterr().err
     assert contents() == before
     assert fake_qld.instances == []
 
 
-@pytest.mark.parametrize("mu_values", [
-    [], [0], [-1], [math.nan], [math.inf], [-math.inf], [10, 0], [10, math.nan],
-])
-def test_tuning_rejects_invalid_mu_before_creating_output(
-        tmp_path, raw_dir, fake_qld, mu_values):
+@pytest.mark.parametrize(
+    "mu_values",
+    [
+        [],
+        [0],
+        [-1],
+        [math.nan],
+        [math.inf],
+        [-math.inf],
+        [10, 0],
+        [10, math.nan],
+    ],
+)
+def test_tuning_rejects_invalid_mu_before_creating_output(tmp_path, raw_dir, fake_qld, mu_values):
     output = tmp_path / "invalid"
     with pytest.raises(ValueError, match="finite.*positive|positive.*finite"):
         qld_experiments.tune_qld(raw_dir, tmp_path / "index", output, mu_values=mu_values)
@@ -236,19 +330,33 @@ def test_tuning_rejects_invalid_mu_before_creating_output(
 
 def test_tune_qld_cli_reports_invalid_mu(tmp_path, raw_dir, fake_qld, capsys):
     output = tmp_path / "invalid-cli"
-    assert cli.main([
-        "tune-qld", "--raw-dir", str(raw_dir), "--output-dir", str(output),
-        "--mu-values", "10", "0",
-    ]) == 1
+    assert (
+        cli.main(
+            [
+                "tune-qld",
+                "--raw-dir",
+                str(raw_dir),
+                "--output-dir",
+                str(output),
+                "--mu-values",
+                "10",
+                "0",
+            ]
+        )
+        == 1
+    )
     assert "mu" in capsys.readouterr().err
     assert not output.exists()
     assert fake_qld.instances == []
 
 
 def test_tuning_rejects_train_split_without_judgments(tmp_path, raw_dir, fake_qld):
-    _write_jsonl(raw_dir / "claims_train.jsonl", [
-        {"id": 3, "claim": "Only unjudged train claim.", "cited_doc_ids": [5], "evidence": {}},
-    ])
+    _write_jsonl(
+        raw_dir / "claims_train.jsonl",
+        [
+            {"id": 3, "claim": "Only unjudged train claim.", "cited_doc_ids": [5], "evidence": {}},
+        ],
+    )
     output = tmp_path / "no-judgments"
     with pytest.raises(ValueError, match="No judged train"):
         qld_experiments.tune_qld(raw_dir, tmp_path / "index", output, mu_values=[10])

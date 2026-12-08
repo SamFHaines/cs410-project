@@ -1,11 +1,11 @@
-from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
 import csv
-from dataclasses import asdict, dataclass, fields
 import json
-from pathlib import Path
 import random
 import re
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
 from statistics import median
 from typing import Literal
 
@@ -13,13 +13,15 @@ from .dataset import SciFactDataset
 from .export import _render_document
 from .models import Abstract, Claim, EvidenceLabel, Split
 
-STOPWORDS = frozenset("""
+STOPWORDS = frozenset(
+    """
 a an the and or but if of to in on at by for with from as into onto over under than then
 is are was were be been being am do does did doing has have had having can could may might
 must shall should will would this that these those it its it's they them their there here
 which who whom whose what when where why how such so very also both each either all any
 some more most other own same only just about after before between during through via
-""".split())
+""".split()
+)
 
 WORD_PATTERN = re.compile(r"[^\W_]+")
 
@@ -70,7 +72,8 @@ class ClaimTypeCutoffs:
 
 def content_words(text: str) -> set[str]:
     return {
-        w for w in WORD_PATTERN.findall(text.lower())
+        w
+        for w in WORD_PATTERN.findall(text.lower())
         if w not in STOPWORDS and (len(w) > 1 or w.isdigit())
     }
 
@@ -100,8 +103,9 @@ def has_rare_term(text: str, df: Mapping[str, int], max_df: int = RARE_TERM_MAX_
     )
 
 
-def label_claims(dataset: SciFactDataset,
-                 split: Split) -> tuple[list[ClaimTypes], ClaimTypeCutoffs]:
+def label_claims(
+    dataset: SciFactDataset, split: Split
+) -> tuple[list[ClaimTypes], ClaimTypeCutoffs]:
     if split == "test":
         raise ValueError("Claim types need relevance judgments; use the train or dev split.")
 
@@ -120,18 +124,20 @@ def label_claims(dataset: SciFactDataset,
             raise ValueError(f"Claim {claim_id} has evidence labels {labels}; expected one.")
         symbol = SYMBOL_PATTERN.search(claim.text) is not None
         rare = has_rare_term(claim.text, df)
-        raw.append({
-            "claim_id": claim_id,
-            "word_overlap": word_overlap(claim.text, (_render_document(a) for a in evidence)),
-            "has_negation": NEGATION_PATTERN.search(claim.text) is not None,
-            "has_number": NUMBER_PATTERN.search(claim.text) is not None,
-            "has_acronym_or_symbol": symbol,
-            "has_rare_term": rare,
-            "has_specialized_name": symbol or rare,
-            "claim_length": len(claim.text.split()),
-            "label": labels.pop(),
-            "num_relevant": len(evidence),
-        })
+        raw.append(
+            {
+                "claim_id": claim_id,
+                "word_overlap": word_overlap(claim.text, (_render_document(a) for a in evidence)),
+                "has_negation": NEGATION_PATTERN.search(claim.text) is not None,
+                "has_number": NUMBER_PATTERN.search(claim.text) is not None,
+                "has_acronym_or_symbol": symbol,
+                "has_rare_term": rare,
+                "has_specialized_name": symbol or rare,
+                "claim_length": len(claim.text.split()),
+                "label": labels.pop(),
+                "num_relevant": len(evidence),
+            }
+        )
 
     cutoffs = ClaimTypeCutoffs(
         split=split,
@@ -151,12 +157,19 @@ def label_claims(dataset: SciFactDataset,
     return rows, cutoffs
 
 
-CHECK_COLUMNS = ("low_overlap", "has_negation", "has_number", "has_acronym_or_symbol",
-                 "has_rare_term", "has_specialized_name")
+CHECK_COLUMNS = (
+    "low_overlap",
+    "has_negation",
+    "has_number",
+    "has_acronym_or_symbol",
+    "has_rare_term",
+    "has_specialized_name",
+)
 
 
-def stratified_sample(rows: Sequence[ClaimTypes], n: int, min_each: int,
-                      seed: int) -> list[ClaimTypes]:
+def stratified_sample(
+    rows: Sequence[ClaimTypes], n: int, min_each: int, seed: int
+) -> list[ClaimTypes]:
     order = list(rows)
     random.Random(seed).shuffle(order)
     need = {(column, value): min_each for column in CHECK_COLUMNS for value in (True, False)}
@@ -168,8 +181,10 @@ def stratified_sample(rows: Sequence[ClaimTypes], n: int, min_each: int,
     while any(need.values()):
         candidates = [row for row in order if row not in chosen and covers(row)]
         if not candidates:
-            raise ValueError(f"Not enough claims to get {min_each} positives and negatives "
-                             f"for every label column.")
+            raise ValueError(
+                f"Not enough claims to get {min_each} positives and negatives "
+                f"for every label column."
+            )
         best = max(candidates, key=covers)
         chosen.append(best)
         for column in CHECK_COLUMNS:
@@ -177,32 +192,56 @@ def stratified_sample(rows: Sequence[ClaimTypes], n: int, min_each: int,
             need[key] = max(need[key] - 1, 0)
     if len(chosen) > n:
         raise ValueError(f"Meeting the minimums takes {len(chosen)} claims, more than n={n}.")
-    chosen += [row for row in order if row not in chosen][:n - len(chosen)]
+    chosen += [row for row in order if row not in chosen][: n - len(chosen)]
     if len(chosen) < n:
         raise ValueError(f"Only {len(chosen)} claims are available, fewer than n={n}.")
     return sorted(chosen, key=lambda row: int(row.claim_id))
 
 
-def write_label_sample(rows: Sequence[ClaimTypes], claims: Mapping[str, Claim], file: Path, *,
-                       n: int, min_each: int, seed: int) -> dict[str, tuple[int, int]]:
+def write_label_sample(
+    rows: Sequence[ClaimTypes],
+    claims: Mapping[str, Claim],
+    file: Path,
+    *,
+    n: int,
+    min_each: int,
+    seed: int,
+) -> dict[str, tuple[int, int]]:
     sample = stratified_sample(rows, n, min_each, seed)
     file = Path(file)
     file.parent.mkdir(parents=True, exist_ok=True)
     with file.open("w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["claim_id", "claim", *CHECK_COLUMNS,
-                         *(f"{c}_correct" for c in CHECK_COLUMNS), "notes"])
+        writer.writerow(
+            ["claim_id", "claim", *CHECK_COLUMNS, *(f"{c}_correct" for c in CHECK_COLUMNS), "notes"]
+        )
         for row in sample:
-            writer.writerow([row.claim_id, claims[row.claim_id].text,
-                             *(getattr(row, c) for c in CHECK_COLUMNS),
-                             *([""] * len(CHECK_COLUMNS)), ""])
+            writer.writerow(
+                [
+                    row.claim_id,
+                    claims[row.claim_id].text,
+                    *(getattr(row, c) for c in CHECK_COLUMNS),
+                    *([""] * len(CHECK_COLUMNS)),
+                    "",
+                ]
+            )
 
-    counts = {c: (sum(getattr(r, c) for r in sample), sum(not getattr(r, c) for r in sample))
-              for c in CHECK_COLUMNS}
-    file.with_name(file.name + ".json").write_text(json.dumps({
-        "n": n, "min_each": min_each, "seed": seed,
-        "counts": {c: {"positive": p, "negative": q} for c, (p, q) in counts.items()},
-    }, indent=2), encoding="utf-8")
+    counts = {
+        c: (sum(getattr(r, c) for r in sample), sum(not getattr(r, c) for r in sample))
+        for c in CHECK_COLUMNS
+    }
+    file.with_name(file.name + ".json").write_text(
+        json.dumps(
+            {
+                "n": n,
+                "min_each": min_each,
+                "seed": seed,
+                "counts": {c: {"positive": p, "negative": q} for c, (p, q) in counts.items()},
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
     return counts
 
 

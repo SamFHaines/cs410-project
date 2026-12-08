@@ -2,7 +2,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Mapping
 
-
 Split = Literal["train", "dev", "test"]
 EvidenceLabel = Literal["SUPPORT", "CONTRADICT"]
 

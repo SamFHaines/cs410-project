@@ -17,7 +17,7 @@
         <p>SciFact text retrieval comparison</p>
       </div>
     </div>
-    <span id="connection-status" class="prototype-tag">CONNECTING…</span>
+    <span id="connection-status" class="prototype-tag">CONNECTING&hellip;</span>
   </header>
 
   <main class="page">
@@ -28,10 +28,12 @@
     </section>
 
     <nav class="method-tabs" aria-label="Retrieval methods">
-      <button class="method-tab active" data-method="bm25" aria-pressed="true">Keyword / BM25</button>
+      <button class="method-tab active" data-method="bm25"
+        aria-pressed="true">Keyword / BM25</button>
       <button class="method-tab" data-method="qld" aria-pressed="false">QLD</button>
       <button class="method-tab" data-method="dense" aria-pressed="false">Dense Vector</button>
-      <button class="method-tab" data-method="hybrid" aria-pressed="false">Hybrid Search</button>
+      <button class="method-tab" data-method="hybrid"
+        aria-pressed="false">Hybrid Search (RRF)</button>
     </nav>
 
     <p id="dense-status-note" class="hidden" role="status"></p>
@@ -46,9 +48,13 @@
       </div>
       <form id="search-form" class="search-form">
         <label class="sr-only" for="search-input">Search query</label>
-        <input id="search-input" type="search" placeholder="Enter a scientific claim or search query…" autocomplete="off" required />
-        <button id="search-button" type="submit" class="primary-button">Search <span aria-hidden="true">→</span></button>
-        <button id="fact-check-button" type="button" class="secondary-button" disabled>Fact-check</button>
+        <input id="search-input" type="search"
+          placeholder="Enter a scientific claim or search query&hellip;"
+          autocomplete="off" required />
+        <button id="search-button" type="submit"
+          class="primary-button">Search <span aria-hidden="true">&rarr;</span></button>
+        <button id="fact-check-button" type="button"
+          class="secondary-button" disabled>Fact-check</button>
       </form>
       <div class="search-options">
         <span>Dataset: <strong>SciFact</strong></span>
@@ -73,14 +79,15 @@
     <section class="metrics-section" aria-labelledby="performance-heading">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">EVALUATION · SCIFACT DEV</p>
+          <p class="eyebrow">EVALUATION &middot; SCIFACT DEV</p>
           <h3 id="performance-heading">Performance overview</h3>
         </div>
-        <span id="benchmark-status" class="muted small">Loading benchmark…</span>
+        <span id="benchmark-status" class="muted small">Loading benchmark&hellip;</span>
       </div>
 
       <nav class="benchmark-topic-tabs" aria-label="Benchmark topics">
-        <button class="benchmark-topic active" data-topic="vitamin" aria-pressed="true">Vitamin</button>
+        <button class="benchmark-topic active" data-topic="vitamin"
+          aria-pressed="true">Vitamin</button>
         <button class="benchmark-topic" data-topic="cancer" aria-pressed="false">Cancer</button>
         <button class="benchmark-topic" data-topic="diabetes" aria-pressed="false">Diabetes</button>
       </nav>
@@ -90,8 +97,9 @@
           <span id="benchmark-topic-label" class="method-label">Vitamin</span>
           <span id="benchmark-claim-id" class="muted small">SciFact claim 1368</span>
         </div>
-        <p id="benchmark-claim-text" class="benchmark-claim-text">Loading selected claim…</p>
-        <p id="benchmark-split-note" class="muted small">Judged development split · evaluation depth 100</p>
+        <p id="benchmark-claim-text" class="benchmark-claim-text">Loading selected claim&hellip;</p>
+        <p id="benchmark-split-note"
+          class="muted small">Judged development split &middot; evaluation depth 100</p>
       </div>
 
       <p id="benchmark-error" class="empty-state error-state hidden" role="alert"></p>
@@ -118,12 +126,17 @@
               </tr>
             </thead>
             <tbody id="benchmark-comparison-body">
-              <tr><td colspan="6">Loading benchmark results…</td></tr>
+              <tr><td colspan="6">Loading benchmark results&hellip;</td></tr>
             </tbody>
           </table>
         </div>
       </div>
-      <p class="benchmark-footnote">These are per-claim results for the selected examples, not an overall SciFact benchmark average. Retrieval scores shown above are separate from these evaluation metrics.</p>
+      <p class="benchmark-footnote">
+        These metrics cover the selected claim. Each search result above shows its own retrieval
+        score. The demo uses BM25 (k1=0.9, b=0.4), QLD (mu=1000), and RRF (k=60).
+        The reports use BM25 (k1=1.5, b=0.5), QLD (mu=750), and RRF (k=10). Weighted score
+        fusion (CC) had the highest mean nDCG@10 in the batch comparison of 188 judged claims.
+      </p>
     </section>
 
     <footer>

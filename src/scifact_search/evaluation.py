@@ -1,7 +1,7 @@
-from collections.abc import Mapping, Sequence
 import csv
-from dataclasses import dataclass
 import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from statistics import fmean
 
@@ -46,8 +46,9 @@ def _check_split(run_file: Path, split: Split) -> None:
             raise ValueError(f"{run_file} was made for split {run_split!r}, not {split!r}.")
 
 
-def evaluate_run(run_file: Path, qrels: Mapping[str, Mapping[str, int]],
-                 split: Split) -> RunEvaluation:
+def evaluate_run(
+    run_file: Path, qrels: Mapping[str, Mapping[str, int]], split: Split
+) -> RunEvaluation:
     run_file = Path(run_file)
     _check_split(run_file, split)
     run = read_run(run_file)
@@ -62,8 +63,9 @@ def evaluate_run(run_file: Path, qrels: Mapping[str, Mapping[str, int]],
     return RunEvaluation(run_file.name.removesuffix(".trec"), depth, per_claim)
 
 
-def write_evaluations(evaluations: Sequence[RunEvaluation], split: Split,
-                      output_dir: Path) -> tuple[Path, Path]:
+def write_evaluations(
+    evaluations: Sequence[RunEvaluation], split: Split, output_dir: Path
+) -> tuple[Path, Path]:
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     summary_file = output_dir / f"metrics_{split}.csv"
@@ -73,15 +75,26 @@ def write_evaluations(evaluations: Sequence[RunEvaluation], split: Split,
         writer = csv.writer(f)
         writer.writerow(["run", "num_claims", "depth", *METRIC_NAMES])
         for e in evaluations:
-            writer.writerow([e.run_name, len(e.per_claim), e.depth,
-                             *(round(e.summary[name], 4) for name in METRIC_NAMES)])
+            writer.writerow(
+                [
+                    e.run_name,
+                    len(e.per_claim),
+                    e.depth,
+                    *(round(e.summary[name], 4) for name in METRIC_NAMES),
+                ]
+            )
 
     with per_claim_file.open("w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["claim_id", "run", *METRIC_NAMES])
         for e in evaluations:
             for claim_id in sorted(e.per_claim, key=int):
-                writer.writerow([claim_id, e.run_name,
-                                 *(round(e.per_claim[claim_id][name], 4) for name in METRIC_NAMES)])
+                writer.writerow(
+                    [
+                        claim_id,
+                        e.run_name,
+                        *(round(e.per_claim[claim_id][name], 4) for name in METRIC_NAMES),
+                    ]
+                )
 
     return summary_file, per_claim_file

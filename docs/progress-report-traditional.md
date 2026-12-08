@@ -7,7 +7,7 @@ text). `run-qld` saves ranked results, and `tune-qld` compares Dirichlet smoothi
 values using the existing TREC writer and evaluation code.
 
 We selected QLD's mu on train, then fixed **mu=750** for this dev comparison.
-BM25 uses the baseline settings as the dense retrieval, **k1=1.5, b=0.5**. No parameters
+BM25 uses the same baseline settings as the dense retrieval comparison, **k1=1.5, b=0.5**. No parameters
 were changed after inspecting dev results. Runs used Pyserini 2.4.0 and
 ir_measures 0.4.3, and the existing index was not rebuilt.
 
@@ -133,9 +133,9 @@ Run from the repository root with the existing index and Python/Java dependencie
 Use new output paths to preserve previous runs.
 
 ```bash
-python -m scifact_search.cli tune-qld --output-dir results/qld-train-rerun
-python -m scifact_search.cli run-bm25 --split dev --top-k 100 --k1 1.5 --b 0.5 --output results/traditional-dev-rerun/runs/bm25-dev.trec
-python -m scifact_search.cli run-qld --split dev --top-k 100 --mu 750 --output results/traditional-dev-rerun/runs/qld-mu-750-dev.trec
-python -m scifact_search.cli evaluate --split dev --runs results/traditional-dev-rerun/runs/bm25-dev.trec results/traditional-dev-rerun/runs/qld-mu-750-dev.trec --output-dir results/traditional-dev-rerun/evaluation
-python -m scifact_search.cli label-claims --split dev --output results/traditional-dev-rerun/claim_types_dev.csv
+python3 -m scifact_search.cli tune-qld --output-dir results/qld-train-rerun
+python3 -m scifact_search.cli run-bm25 --split dev --top-k 100 --k1 1.5 --b 0.5 --output results/traditional-dev-rerun/runs/bm25-dev.trec
+python3 -m scifact_search.cli run-qld --split dev --top-k 100 --mu 750 --output results/traditional-dev-rerun/runs/qld-mu-750-dev.trec
+python3 -m scifact_search.cli evaluate --split dev --runs results/traditional-dev-rerun/runs/bm25-dev.trec results/traditional-dev-rerun/runs/qld-mu-750-dev.trec --output-dir results/traditional-dev-rerun/evaluation
+python3 -m scifact_search.cli label-claims --split dev --output results/traditional-dev-rerun/claim_types_dev.csv
 ```

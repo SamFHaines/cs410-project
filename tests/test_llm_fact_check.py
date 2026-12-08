@@ -35,9 +35,7 @@ MODEL = "gpt-6.1-terra"
 @pytest.fixture
 def paper():
     # Sparse indices and identical text expose positional or text-based lookups.
-    return Abstract(
-        "A", "First study", (Sentence(0, "Repeated."), Sentence(4, "Repeated.")), False
-    )
+    return Abstract("A", "First study", (Sentence(0, "Repeated."), Sentence(4, "Repeated.")), False)
 
 
 def reply(stance, indices):
@@ -91,9 +89,7 @@ def test_prompt_modes_share_the_unanswered_target(paper):
     few_prefix, few_target = few.split("TARGET\n")
     assert target == few_target
     assert claim in target and paper.title in target
-    assert [
-        line.strip() for line in target.splitlines() if line.lstrip().startswith("[")
-    ] == [
+    assert [line.strip() for line in target.splitlines() if line.lstrip().startswith("[")] == [
         '[0] "Repeated."',
         '[4] "Repeated."',
     ]
@@ -121,9 +117,7 @@ def test_prompt_modes_share_the_unanswered_target(paper):
 def test_assessment_resolves_exact_source_sentences(paper, stance, indices, expected):
     client = Mock()
     client.responses.parse.return_value = reply(stance, indices)
-    result = assess_abstract(
-        "Claim", paper, client, MODEL, effort="low", use_examples=True
-    )
+    result = assess_abstract("Claim", paper, client, MODEL, effort="low", use_examples=True)
     client.responses.parse.assert_called_once_with(
         input=_build_prompt("Claim", paper, True),
         model=MODEL,
@@ -188,9 +182,7 @@ def test_claim_keeps_rank_and_metadata_after_middle_failure(abstracts):
     assert result["claim"] == "Claim" and isinstance(result["results"], tuple)
     assert len(result["results"]) == len(hits)
     calls = client.responses.parse.call_args_list
-    for rank, (hit, row, call) in enumerate(
-        zip(hits, result["results"], calls, strict=True), 1
-    ):
+    for rank, (hit, row, call) in enumerate(zip(hits, result["results"], calls, strict=True), 1):
         assert (row["rank"], row["score"]) == (rank, hit.score)
         assert row["abstract"] is hit.abstract
         assert call.kwargs["input"] == _build_prompt("Claim", hit.abstract, True)
@@ -286,9 +278,7 @@ def scifact():
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize(
-    ("doc_id", "stance"), [("1649738", "SUPPORT"), ("14075252", "NEI")]
-)
+@pytest.mark.parametrize(("doc_id", "stance"), [("1649738", "SUPPORT"), ("14075252", "NEI")])
 def test_live_scifact_control(scifact, doc_id, stance):
     claim = scifact.claims["train"]["1333"]
     paper = scifact.abstracts[doc_id]
@@ -321,18 +311,14 @@ def test_live_hybrid_verifies_retrieved_scifact_papers(scifact):
         ) as dense,
         live_client() as client,
     ):
-        hybrid = HybridRetriever(
-            lexical, dense, method="cc", candidate_k=100, cc_alpha=0.75
-        )
+        hybrid = HybridRetriever(lexical, dense, method="cc", candidate_k=100, cc_alpha=0.75)
         result = verify_claim(claim, hybrid, client, MODEL, top_k=3)
 
     assert result["claim"] == claim
     rows = result["results"]
     assert [r["rank"] for r in rows] == [1, 2, 3]
     assert len({r["abstract"].doc_id for r in rows}) == len(rows)
-    assert [r["score"] for r in rows] == sorted(
-        (r["score"] for r in rows), reverse=True
-    )
+    assert [r["score"] for r in rows] == sorted((r["score"] for r in rows), reverse=True)
     cited = []
     for row in rows:
         paper = scifact.abstracts[row["abstract"].doc_id]

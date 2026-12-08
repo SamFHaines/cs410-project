@@ -2,6 +2,7 @@ import re
 
 import numpy as np
 import pytest
+from conftest import FakeEncoder
 
 from scifact_search.retrieval.encoders import (
     ALL_CONFIGS,
@@ -10,8 +11,6 @@ from scifact_search.retrieval.encoders import (
     get_encoder_config,
     select_device,
 )
-
-from conftest import FakeEncoder
 
 
 def test_config_keys_match_names():
@@ -43,6 +42,7 @@ def test_select_device_rejects_unknown():
 
 def test_select_device_rejects_unavailable():
     import torch
+
     if torch.cuda.is_available():
         pytest.skip("CUDA is available here")
     with pytest.raises(ValueError, match="not available"):

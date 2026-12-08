@@ -6,6 +6,10 @@ SKIP_BM25=${SKIP_BM25:-0}
 
 cli prepare
 
+if [ "$SKIP_BM25" = 0 ]; then
+  cli index-bm25 --reuse-existing
+fi
+
 for model in minilm bge-small bge-base e5-base pubmedbert; do
   cli index-dense --model "$model" --device cpu
   for split in train dev; do
@@ -16,7 +20,6 @@ done
 bm25_train=""
 bm25_dev=""
 if [ "$SKIP_BM25" = 0 ]; then
-  cli index-bm25
   for split in train dev; do
     cli run-bm25 --split "$split" --k1 1.5 --b 0.5
   done
@@ -34,7 +37,8 @@ done
 for model in bge-base bge-small; do
   for mode in long all; do
     for window in 3 5; do
-      cli run-dense-split --model "$model" --split train --mode "$mode" --window "$window" --device cpu
+      cli run-dense-split --model "$model" --split train --mode "$mode" --window "$window" \
+        --device cpu
     done
   done
   cli run-dense-split --model "$model" --split train --mode long-head --window 3 --device cpu
@@ -43,13 +47,15 @@ for model in bge-base bge-small; do
   done
 
   cli evaluate --split train --output-dir "results/long-abstracts/$model-train" \
-    --runs runs/dense-"$model"-train.trec runs/dense-"$model"-{long-w3,long-w5,all-w3,all-w5,long-head-w3}-train.trec
+    --runs runs/dense-"$model"-train.trec \
+    runs/dense-"$model"-{long-w3,long-w5,all-w3,all-w5,long-head-w3}-train.trec
   cli evaluate --split dev --output-dir "results/long-abstracts/$model-dev" \
     --runs runs/dense-"$model"-{dev,long-head-w3-dev,long-w3-dev,all-w3-dev}.trec
   for split in train dev; do
     cli compare-long-abstracts --split "$split" --baseline "runs/dense-$model-$split.trec" \
       --runs runs/dense-"$model"-{long-head,long,all}-w3-"$split".trec
-    cli compare-long-abstracts --split "$split" --baseline "runs/dense-$model-long-head-w3-$split.trec" \
+    cli compare-long-abstracts --split "$split" \
+      --baseline "runs/dense-$model-long-head-w3-$split.trec" \
       --runs "runs/dense-$model-long-w3-$split.trec"
   done
 done
@@ -61,8 +67,8 @@ for model in bge-base-noprefix e5-base-noqueryprefix e5-base-noprefix; do
   done
 done
 for split in train dev; do
-  cli evaluate --split "$split" --output-dir results/label-check \
-    --runs runs/dense-{bge-base,bge-base-noprefix,e5-base,e5-base-noqueryprefix,e5-base-noprefix}-"$split".trec
+  cli evaluate --split "$split" --output-dir results/label-check --runs \
+    runs/dense-{bge-base,bge-base-noprefix,e5-base,e5-base-noqueryprefix,e5-base-noprefix}-"$split".trec
 done
 
 cli sample-claim-labels --split dev

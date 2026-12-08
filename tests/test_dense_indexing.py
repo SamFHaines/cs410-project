@@ -1,9 +1,10 @@
-from dataclasses import replace
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
+from conftest import FAKE_CONFIG, FakeEncoder
 
 from scifact_search.dense_indexing import (
     DENSE_MANIFEST,
@@ -14,8 +15,6 @@ from scifact_search.dense_indexing import (
     load_dense_index,
     read_collection,
 )
-
-from conftest import FAKE_CONFIG, FakeEncoder
 
 
 def _leftovers(index_dir):
@@ -49,13 +48,16 @@ def test_second_build_is_a_noop(tmp_path, corpus_file, fake_model):
     assert index_status(index_dir, FAKE_CONFIG, corpus_file) == "current"
 
 
-@pytest.mark.parametrize("change", [
-    {"document_prefix": "passage: "},
-    {"query_prefix": ""},
-    {"max_seq_length": 32},
-    {"model_id": "fake/other"},
-    {"normalize": True},
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"document_prefix": "passage: "},
+        {"query_prefix": ""},
+        {"max_seq_length": 32},
+        {"model_id": "fake/other"},
+        {"normalize": True},
+    ],
+)
 def test_rebuilds_when_config_changes(tmp_path, corpus_file, fake_model, change):
     index_dir = tmp_path / "fake"
     build_dense_index(corpus_file, index_dir, FAKE_CONFIG, model=fake_model)
@@ -90,8 +92,9 @@ def test_rebuilds_when_corpus_changes(tmp_path, corpus_file, fake_model):
 def test_force_rebuilds(tmp_path, corpus_file, fake_model):
     index_dir = tmp_path / "fake"
     build_dense_index(corpus_file, index_dir, FAKE_CONFIG, model=fake_model)
-    _, rebuilt = build_dense_index(corpus_file, index_dir, FAKE_CONFIG, model=fake_model,
-                                   force=True)
+    _, rebuilt = build_dense_index(
+        corpus_file, index_dir, FAKE_CONFIG, model=fake_model, force=True
+    )
     assert rebuilt and len(fake_model.calls) == 2
 
 
@@ -171,12 +174,15 @@ def test_missing_index(tmp_path, corpus_file):
         load_dense_index(tmp_path / "nope")
 
 
-@pytest.mark.parametrize("content, message", [
-    ("", "empty"),
-    ("not json\n", "Malformed"),
-    ('{"id": 1, "contents": "x"}\n', "string"),
-    ('{"id": "1", "contents": "x"}\n{"id": "1", "contents": "y"}\n', "twice"),
-])
+@pytest.mark.parametrize(
+    "content, message",
+    [
+        ("", "empty"),
+        ("not json\n", "Malformed"),
+        ('{"id": 1, "contents": "x"}\n', "string"),
+        ('{"id": "1", "contents": "x"}\n{"id": "1", "contents": "y"}\n', "twice"),
+    ],
+)
 def test_malformed_corpus(tmp_path, content, message):
     path = tmp_path / "corpus.jsonl"
     path.write_text(content, encoding="utf-8")

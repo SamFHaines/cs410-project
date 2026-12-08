@@ -1,17 +1,17 @@
-from collections.abc import Mapping, Sequence
 import json
 import math
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from .models import SearchHit
 
-'''
+"""
 TREC run format, one line per retrieved document:
     <query id> Q0 <doc id> <rank> <score> <run tag>
 trec_eval / ir_measures ignore the rank column and re-sort by score descending, then doc id
 descending, so hits are written in that same order.
-'''
+"""
 
 
 def _query_sort_key(query_id: str) -> tuple[int, int | str]:
@@ -23,8 +23,13 @@ def _check_token(value: str, what: str) -> None:
         raise ValueError(f"Invalid {what} for a TREC run file: {value!r}")
 
 
-def write_trec_run(results: Mapping[str, Sequence[SearchHit]], file: Path, *, run_tag: str,
-                   metadata: Mapping[str, Any] | None = None) -> int:
+def write_trec_run(
+    results: Mapping[str, Sequence[SearchHit]],
+    file: Path,
+    *,
+    run_tag: str,
+    metadata: Mapping[str, Any] | None = None,
+) -> int:
     _check_token(run_tag, "run tag")
     file = Path(file)
     file.parent.mkdir(parents=True, exist_ok=True)
@@ -50,8 +55,9 @@ def _write_lines(results: Mapping[str, Sequence[SearchHit]], file: Path, run_tag
     with file.open("w", encoding="utf-8") as f:
         for query_id in sorted(results, key=_query_sort_key):
             _check_token(query_id, "query id")
-            hits = sorted(results[query_id], key=lambda h: (h.score, h.abstract.doc_id),
-                          reverse=True)
+            hits = sorted(
+                results[query_id], key=lambda h: (h.score, h.abstract.doc_id), reverse=True
+            )
             seen = set()
             for rank, hit in enumerate(hits, start=1):
                 doc_id = hit.abstract.doc_id

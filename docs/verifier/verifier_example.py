@@ -1,11 +1,11 @@
 """Run the verifier on a SciFact claim and print the UI-ready result as JSON."""
 
 import argparse
-from dataclasses import asdict
 import json
 import os
-from pathlib import Path
 import sys
+from dataclasses import asdict
+from pathlib import Path
 
 from dotenv import dotenv_values
 from openai import OpenAI, OpenAIError
@@ -33,7 +33,9 @@ def main():
     try:
         with (
             BM25Retriever(args.bm25_index, dataset.abstracts, k1=1.5, b=0.5) as bm25,
-            open_dense_retriever(collection, args.dense_index_root, dataset.abstracts, "bge-base") as dense,
+            open_dense_retriever(
+                collection, args.dense_index_root, dataset.abstracts, "bge-base"
+            ) as dense,
             OpenAI(
                 api_key=key, base_url="https://api.openai.com/v1", timeout=120, max_retries=0
             ) as client,
@@ -42,8 +44,10 @@ def main():
             result = verify_claim(claim, hybrid, client, args.model, top_k=3, effort="low")
     except OpenAIError as error:
         status = getattr(error, "status_code", "unavailable")
-        print(f"OpenAI verifier request failed: {type(error).__name__} (HTTP {status}).",
-              file=sys.stderr)
+        print(
+            f"OpenAI verifier request failed: {type(error).__name__} (HTTP {status}).",
+            file=sys.stderr,
+        )
         return 1
 
     for row in result["results"]:

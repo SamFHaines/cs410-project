@@ -1,11 +1,10 @@
 import json
 
 import pytest
+from conftest import make_abstract
 
 from scifact_search.models import SearchHit
 from scifact_search.runs import write_trec_run
-
-from conftest import make_abstract
 
 
 def _hit(doc_id, score):
@@ -55,8 +54,7 @@ def test_failed_write_keeps_previous_run(tmp_path):
     before = path.read_text()
 
     with pytest.raises(ValueError):
-        write_trec_run({"1": [_hit("2", 1.0)], "2": [_hit("3", float("nan"))]}, path,
-                       run_tag="t")
+        write_trec_run({"1": [_hit("2", 1.0)], "2": [_hit("3", float("nan"))]}, path, run_tag="t")
     assert path.read_text() == before
     assert sorted(p.name for p in tmp_path.iterdir()) == ["run.trec"]
 
@@ -68,12 +66,15 @@ def test_stale_sidecar_removed(tmp_path):
     assert not (tmp_path / "run.trec.json").exists()
 
 
-@pytest.mark.parametrize("results, tag", [
-    ({"1": [_hit("1", 1.0)]}, "bad tag"),
-    ({"1": [_hit("1", 1.0)]}, ""),
-    ({"1": [_hit("1", 1.0), _hit("1", 0.5)]}, "t"),
-    ({"1": [_hit("1", float("nan"))]}, "t"),
-])
+@pytest.mark.parametrize(
+    "results, tag",
+    [
+        ({"1": [_hit("1", 1.0)]}, "bad tag"),
+        ({"1": [_hit("1", 1.0)]}, ""),
+        ({"1": [_hit("1", 1.0), _hit("1", 0.5)]}, "t"),
+        ({"1": [_hit("1", float("nan"))]}, "t"),
+    ],
+)
 def test_invalid_runs_rejected(tmp_path, results, tag):
     with pytest.raises(ValueError):
         write_trec_run(results, tmp_path / "run.trec", run_tag=tag)

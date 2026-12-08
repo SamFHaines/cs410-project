@@ -17,10 +17,7 @@ def _write_collection(abstracts: Iterable[Abstract], file: Path) -> int:
     lines_written = 0
     with open(file, "w", encoding="utf-8") as f:
         for abstract in sorted(abstracts, key=lambda a: int(a.doc_id)):
-            f.write(json.dumps({
-                "id": abstract.doc_id,
-                "contents": _render_document(abstract)
-            }))
+            f.write(json.dumps({"id": abstract.doc_id, "contents": _render_document(abstract)}))
             f.write("\n")
             lines_written += 1
     return lines_written
@@ -33,13 +30,8 @@ def _write_queries(queries: Iterable[Query], jsonl_file: Path, tsv_file: Path) -
         open(tsv_file, "w", encoding="utf-8") as f_tsv,
     ):
         for query in sorted(queries, key=lambda q: int(q.query_id)):
-            f_jsonl.write(json.dumps({
-                "id": query.query_id,
-                "text": query.text
-            }) + "\n")
-            tsv_text = (
-                query.text.replace("\t", " ").replace("\n", " ").replace("\r", " ")
-            )
+            f_jsonl.write(json.dumps({"id": query.query_id, "text": query.text}) + "\n")
+            tsv_text = query.text.replace("\t", " ").replace("\n", " ").replace("\r", " ")
             f_tsv.write(query.query_id + "\t" + tsv_text + "\n")
             lines_written += 1
     return lines_written

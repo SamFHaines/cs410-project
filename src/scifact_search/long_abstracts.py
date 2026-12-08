@@ -1,19 +1,25 @@
-from collections import defaultdict
-from collections.abc import Mapping, Sequence
 import csv
 import json
 import math
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 
+from .dataset import SciFactDataset
 from .dense_indexing import build_embeddings_index, fingerprint, load_dense_index, texts_sha256
 from .export import _render_document
 from .models import Abstract, SearchHit
 from .retrieval.base import Retriever
-from .retrieval.dense import DenseRetriever, _check_top_k, open_dense_retriever, rank_rows
-from .retrieval.dense import tie_ranks
+from .retrieval.dense import (
+    DenseRetriever,
+    _check_top_k,
+    open_dense_retriever,
+    rank_rows,
+    tie_ranks,
+)
 from .retrieval.encoders import Encoder, EncoderConfig
 
 SplitMode = Literal["long", "long-head", "all"]
@@ -24,24 +30,28 @@ def _join(title: str, sentences: Sequence[str]) -> str:
     return " ".join(" ".join([title, *sentences]).split())
 
 
-def split_into_passages(abstract: Abstract, window: int,
-                        num_sentences: int | None = None) -> list[str]:
+def split_into_passages(
+    abstract: Abstract, window: int, num_sentences: int | None = None
+) -> list[str]:
     if window < 1:
         raise ValueError("window must be at least 1")
     sentences = [s.text for s in abstract.sentences][:num_sentences]
     if not sentences:
         return [_join(abstract.title, [])]
-    return [_join(abstract.title, sentences[i:i + window])
-            for i in range(0, len(sentences), window)]
+    return [
+        _join(abstract.title, sentences[i : i + window]) for i in range(0, len(sentences), window)
+    ]
 
 
 def _token_count(model: Encoder, text: str) -> int:
-    return len(model.tokenizer(text, add_special_tokens=True, truncation=False,
-                               verbose=False)["input_ids"])
+    return len(
+        model.tokenizer(text, add_special_tokens=True, truncation=False, verbose=False)["input_ids"]
+    )
 
 
-def truncation_points(model: Encoder, config: EncoderConfig,
-                      abstracts: Mapping[str, Abstract]) -> dict[str, int]:
+def truncation_points(
+    model: Encoder, config: EncoderConfig, abstracts: Mapping[str, Abstract]
+) -> dict[str, int]:
     limit = config.max_seq_length
     prefix = config.document_prefix
     points = {}
@@ -52,7 +62,7 @@ def truncation_points(model: Encoder, config: EncoderConfig,
         low, high = 0, len(sentences)
         while low < high:
             mid = (low + high) // 2
-            if _token_count(model, prefix + _join(abstract.title, sentences[:mid + 1])) > limit:
+            if _token_count(model, prefix + _join(abstract.title, sentences[: mid + 1])) > limit:
                 high = mid
             else:
                 low = mid + 1
@@ -60,8 +70,12 @@ def truncation_points(model: Encoder, config: EncoderConfig,
     return points
 
 
-def passage_documents(abstracts: Mapping[str, Abstract], doc_ids: Sequence[str], window: int,
-                      head_sentences: Mapping[str, int] | None = None) -> list[tuple[str, str]]:
+def passage_documents(
+    abstracts: Mapping[str, Abstract],
+    doc_ids: Sequence[str],
+    window: int,
+    head_sentences: Mapping[str, int] | None = None,
+) -> list[tuple[str, str]]:
     documents = []
     for doc_id in doc_ids:
         limit = None if head_sentences is None else head_sentences[doc_id]
@@ -71,10 +85,14 @@ def passage_documents(abstracts: Mapping[str, Abstract], doc_ids: Sequence[str],
 
 
 class PassageRetriever(Retriever):
-
-    def __init__(self, whole: DenseRetriever, passage_index_dir: Path,
-                 passages: Sequence[tuple[str, str]], split_doc_ids: set[str],
-                 abstracts: Mapping[str, Abstract]):
+    def __init__(
+        self,
+        whole: DenseRetriever,
+        passage_index_dir: Path,
+        passages: Sequence[tuple[str, str]],
+        split_doc_ids: set[str],
+        abstracts: Mapping[str, Abstract],
+    ):
         embeddings, passage_ids, manifest = load_dense_index(passage_index_dir)
         expected_ids = [passage_id for passage_id, _ in passages]
         if passage_ids != expected_ids or manifest.get("texts_sha256") != texts_sha256(passages):
@@ -97,7 +115,7 @@ class PassageRetriever(Retriever):
             if doc_id in split_doc_ids:
                 blocks.append(passage_matrix[passage_rows[doc_id]])
             else:
-                blocks.append(whole.document_embeddings[row:row + 1])
+                blocks.append(whole.document_embeddings[row : row + 1])
             num_units += len(blocks[-1])
 
         self._whole = whole
@@ -112,8 +130,9 @@ class PassageRetriever(Retriever):
     def search(self, query: str, *, top_k: int = 10) -> list[SearchHit]:
         return self.batch_search([query], top_k=top_k)[0]
 
-    def batch_search(self, queries: Sequence[str], *, top_k: int = 10,
-                     batch_size: int = 32) -> list[list[SearchHit]]:
+    def batch_search(
+        self, queries: Sequence[str], *, top_k: int = 10, batch_size: int = 32
+    ) -> list[list[SearchHit]]:
         _check_top_k(top_k)
         if isinstance(queries, str):
             raise ValueError("batch_search expects a sequence of queries, not a single string.")
@@ -126,10 +145,14 @@ class PassageRetriever(Retriever):
                 results.append([])
                 continue
             scores = self.document_scores(query)
-            results.append([
-                SearchHit(abstract=self._abstracts[self._doc_ids[row]], score=float(scores[row]))
-                for row in rank_rows(scores, self._tie_rank, k)
-            ])
+            results.append(
+                [
+                    SearchHit(
+                        abstract=self._abstracts[self._doc_ids[row]], score=float(scores[row])
+                    )
+                    for row in rank_rows(scores, self._tie_rank, k)
+                ]
+            )
         return results
 
     def document_scores(self, query: str) -> np.ndarray:
@@ -162,9 +185,15 @@ class PassageRetriever(Retriever):
         self.close()
 
 
-SUBSETS = ("all", "no_long_relevant", "any_long_relevant", "some_evidence_past_cut",
-           "all_evidence_past_cut", "all_evidence_after_cut_sentence",
-           "all_evidence_before_cut")
+SUBSETS = (
+    "all",
+    "no_long_relevant",
+    "any_long_relevant",
+    "some_evidence_past_cut",
+    "all_evidence_past_cut",
+    "all_evidence_after_cut_sentence",
+    "all_evidence_before_cut",
+)
 INDEX_KEYS = ("model_id", "max_seq_length", "document_prefix", "texts_sha256")
 
 
@@ -172,7 +201,7 @@ def sign_test(wins: int, losses: int) -> float:
     n = wins + losses
     if n == 0:
         return 1.0
-    tail = sum(math.comb(n, i) for i in range(min(wins, losses) + 1)) / 2 ** n
+    tail = sum(math.comb(n, i) for i in range(min(wins, losses) + 1)) / 2**n
     return min(1.0, 2 * tail)
 
 
@@ -195,7 +224,9 @@ def _shared_truncation_points(run_files: Sequence[Path], split: str) -> dict[str
             raise FileNotFoundError(f"Run metadata not found: {sidecar_file}")
         sidecar = json.loads(sidecar_file.read_text(encoding="utf-8"))
         if sidecar.get("split") != split:
-            raise ValueError(f"{run_file} was made for split {sidecar.get('split')!r}, not {split!r}.")
+            raise ValueError(
+                f"{run_file} was made for split {sidecar.get('split')!r}, not {split!r}."
+            )
         index = {key: sidecar.get("index", {}).get(key) for key in INDEX_KEYS}
         if reference is None:
             reference = index
@@ -211,8 +242,9 @@ def _shared_truncation_points(run_files: Sequence[Path], split: str) -> dict[str
     return points
 
 
-def claim_subsets(claims: Mapping[str, Any], qrels: Mapping[str, Any],
-                  points: Mapping[str, int]) -> dict[str, set[str]]:
+def claim_subsets(
+    claims: Mapping[str, Any], qrels: Mapping[str, Any], points: Mapping[str, int]
+) -> dict[str, set[str]]:
     subsets = {name: set() for name in SUBSETS}
     for claim_id in qrels:
         subsets["all"].add(claim_id)
@@ -238,7 +270,9 @@ def claim_subsets(claims: Mapping[str, Any], qrels: Mapping[str, Any],
     return subsets
 
 
-def compare_runs(baseline: Path, runs: Sequence[Path], dataset, split: str) -> list[dict[str, Any]]:
+def compare_runs(
+    baseline: Path, runs: Sequence[Path], dataset: SciFactDataset, split: str
+) -> list[dict[str, Any]]:
     from .evaluation import evaluate_run, evaluation_qrels
 
     points = _shared_truncation_points([baseline, *runs], split)
@@ -247,8 +281,10 @@ def compare_runs(baseline: Path, runs: Sequence[Path], dataset, split: str) -> l
 
     def long_nonrelevant_top10(run_file: Path) -> dict[str, int]:
         ranking = read_ranking(run_file)
-        return {q: sum(1 for d in ranking.get(q, [])[:10] if d in points and d not in qrels[q])
-                for q in qrels}
+        return {
+            q: sum(1 for d in ranking.get(q, [])[:10] if d in points and d not in qrels[q])
+            for q in qrels
+        }
 
     base_scores = evaluate_run(baseline, qrels, split).per_claim
     base_long = long_nonrelevant_top10(baseline)
@@ -261,21 +297,23 @@ def compare_runs(baseline: Path, runs: Sequence[Path], dataset, split: str) -> l
             diffs = [scores[q]["nDCG@10"] - base_scores[q]["nDCG@10"] for q in ids]
             wins = sum(d > 0 for d in diffs)
             losses = sum(d < 0 for d in diffs)
-            rows.append({
-                "baseline": Path(baseline).name.removesuffix(".trec"),
-                "run": Path(run).name.removesuffix(".trec"),
-                "subset": name,
-                "num_claims": len(ids),
-                "baseline_ndcg10": _mean(base_scores[q]["nDCG@10"] for q in ids),
-                "run_ndcg10": _mean(scores[q]["nDCG@10"] for q in ids),
-                "diff": _mean(diffs),
-                "wins": wins,
-                "ties": len(ids) - wins - losses,
-                "losses": losses,
-                "sign_test_p": sign_test(wins, losses),
-                "baseline_long_nonrelevant_top10": _mean(base_long[q] for q in ids),
-                "run_long_nonrelevant_top10": _mean(run_long[q] for q in ids),
-            })
+            rows.append(
+                {
+                    "baseline": Path(baseline).name.removesuffix(".trec"),
+                    "run": Path(run).name.removesuffix(".trec"),
+                    "subset": name,
+                    "num_claims": len(ids),
+                    "baseline_ndcg10": _mean(base_scores[q]["nDCG@10"] for q in ids),
+                    "run_ndcg10": _mean(scores[q]["nDCG@10"] for q in ids),
+                    "diff": _mean(diffs),
+                    "wins": wins,
+                    "ties": len(ids) - wins - losses,
+                    "losses": losses,
+                    "sign_test_p": sign_test(wins, losses),
+                    "baseline_long_nonrelevant_top10": _mean(base_long[q] for q in ids),
+                    "run_long_nonrelevant_top10": _mean(run_long[q] for q in ids),
+                }
+            )
     return rows
 
 
@@ -293,16 +331,32 @@ def write_comparison(rows: Sequence[Mapping[str, Any]], file: Path) -> None:
         writer.writerows(rows)
 
 
-def open_passage_retriever(collection_file: Path, index_root: Path, passage_root: Path,
-                           abstracts: Mapping[str, Abstract], model_name: str, *,
-                           mode: SplitMode, window: int, device: str | None = None,
-                           batch_size: int = 32, model: Encoder | None = None,
-                           show_progress: bool = False) -> tuple[PassageRetriever, dict[str, int]]:
+def open_passage_retriever(
+    collection_file: Path,
+    index_root: Path,
+    passage_root: Path,
+    abstracts: Mapping[str, Abstract],
+    model_name: str,
+    *,
+    mode: SplitMode,
+    window: int,
+    device: str | None = None,
+    batch_size: int = 32,
+    model: Encoder | None = None,
+    show_progress: bool = False,
+) -> tuple[PassageRetriever, dict[str, int]]:
     if mode not in SPLIT_MODES:
         raise ValueError(f"Unknown mode {mode!r}. Valid options: {', '.join(SPLIT_MODES)}")
-    whole = open_dense_retriever(collection_file, index_root, abstracts, model_name,
-                                 device=device, batch_size=batch_size, model=model,
-                                 show_progress=show_progress)
+    whole = open_dense_retriever(
+        collection_file,
+        index_root,
+        abstracts,
+        model_name,
+        device=device,
+        batch_size=batch_size,
+        model=model,
+        show_progress=show_progress,
+    )
     try:
         config = whole.config
         points = truncation_points(whole.model, config, abstracts)
@@ -323,8 +377,14 @@ def open_passage_retriever(collection_file: Path, index_root: Path, passage_root
             scope = "head"
 
         passage_dir = Path(passage_root) / config.name / f"w{window}-{scope}"
-        build_embeddings_index(passages, passage_dir, config, model=whole.model,
-                               batch_size=batch_size, show_progress=show_progress)
+        build_embeddings_index(
+            passages,
+            passage_dir,
+            config,
+            model=whole.model,
+            batch_size=batch_size,
+            show_progress=show_progress,
+        )
         retriever = PassageRetriever(whole, passage_dir, passages, split_ids, abstracts)
     except BaseException:
         whole.close()

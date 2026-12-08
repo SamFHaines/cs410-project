@@ -23,7 +23,9 @@ function renderFactCheckRow(row, method) {
   const topLine = element("div", "result-topline");
   const main = element("div", "result-main");
   const heading = element("div", "fact-check-heading");
-  heading.append(element("h4", "result-title", row.abstract.title || `SciFact document ${row.abstract.doc_id}`));
+  heading.append(
+    element("h4", "result-title", row.abstract.title || `SciFact document ${row.abstract.doc_id}`)
+  );
 
   const evidence = new Set((row.assessment?.evidence || []).map((sentence) => sentence.index));
   if (row.assessment) {
@@ -32,14 +34,23 @@ function renderFactCheckRow(row, method) {
     main.append(heading, element("p", "fact-check-explanation", row.assessment.explanation));
   } else {
     heading.append(element("span", "stance-badge stance-error", "Unavailable"));
-    main.append(heading, element("p", "fact-check-explanation fact-check-error", `Assessment unavailable: ${row.error}`));
+    main.append(
+      heading,
+      element(
+        "p",
+        "fact-check-explanation fact-check-error",
+        `Assessment unavailable: ${row.error}`
+      )
+    );
   }
 
   const abstract = element("p", "result-excerpt");
   row.abstract.sentences.forEach((sentence) => {
-    abstract.append(evidence.has(sentence.index)
-      ? element("mark", "evidence-sentence", sentence.text)
-      : document.createTextNode(sentence.text));
+    abstract.append(
+      evidence.has(sentence.index)
+        ? element("mark", "evidence-sentence", sentence.text)
+        : document.createTextNode(sentence.text)
+    );
     abstract.append(" ");
   });
 
@@ -60,7 +71,9 @@ function renderFactCheck(data) {
   errorState.classList.add("hidden");
   emptyState.classList.toggle("hidden", data.results.length !== 0);
   const counts = { SUPPORT: 0, CONTRADICT: 0, NEI: 0 };
-  data.results.forEach((row) => { if (row.assessment) counts[row.assessment.stance] += 1; });
+  data.results.forEach((row) => {
+    if (row.assessment) counts[row.assessment.stance] += 1;
+  });
   const failed = data.results.filter((row) => !row.assessment).length;
   resultCount.textContent = [
     `${data.results.length} abstract${data.results.length === 1 ? "" : "s"} checked`,
@@ -68,7 +81,7 @@ function renderFactCheck(data) {
     `${counts.CONTRADICT} contradict`,
     `${counts.NEI} not enough info`,
     ...(failed ? [`${failed} unavailable`] : [])
-  ].join(" · ");
+  ].join(" \u00b7 ");
   latencyLabel.textContent = `Fact check by ${data.model} in ${(data.elapsed_ms / 1000).toFixed(1)} s`;
 }
 
@@ -82,7 +95,7 @@ async function runFactCheck() {
   resultsList.replaceChildren();
   errorState.classList.add("hidden");
   emptyState.classList.add("hidden");
-  resultCount.textContent = `Checking the top ${FACT_CHECK_TOP_K} abstracts with ${factCheckModel}. This can take a minute…`;
+  resultCount.textContent = `Checking the top ${FACT_CHECK_TOP_K} abstracts with ${factCheckModel}. This can take a minute\u2026`;
   latencyLabel.textContent = "";
   try {
     const response = await fetch("/api/verify", {
@@ -125,7 +138,7 @@ async function loadFactCheckStatus() {
 function setFactCheckRunning(running) {
   factCheckRunning = running;
   factCheckButton.disabled = running;
-  factCheckButton.textContent = running ? "Checking…" : "Fact-check";
+  factCheckButton.textContent = running ? "Checking\u2026" : "Fact-check";
 }
 
 function cancelFactCheck() {

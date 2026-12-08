@@ -5,15 +5,20 @@ from typing import Protocol
 
 import numpy as np
 
-
 DEVICES = ("cpu", "mps", "cuda")
 
 
 class Encoder(Protocol):
-    def encode(self, sentences: list[str], *, prompt: str, batch_size: int,
-               normalize_embeddings: bool, convert_to_numpy: bool,
-               show_progress_bar: bool) -> np.ndarray:
-        ...
+    def encode(
+        self,
+        sentences: list[str],
+        *,
+        prompt: str,
+        batch_size: int,
+        normalize_embeddings: bool,
+        convert_to_numpy: bool,
+        show_progress_bar: bool,
+    ) -> np.ndarray: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,58 +32,66 @@ class EncoderConfig:
     document_prefix: str = ""
     normalize: bool = True
 
-ENCODER_CONFIGS = MappingProxyType({
-    "e5-base": EncoderConfig(
-        name="e5-base",
-        model_id="intfloat/e5-base-v2",
-        revision="f52bf8ec8c7124536f0efb74aca902b2995e5bcd",
-        max_seq_length=512,
-        dimension=768,
-        query_prefix="query: ",
-        document_prefix="passage: ",
-    ),
-    "minilm": EncoderConfig(
-        name="minilm",
-        model_id="sentence-transformers/all-MiniLM-L6-v2",
-        revision="1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
-        max_seq_length=256,
-        dimension=384,
-    ),
-    "bge-base": EncoderConfig(
-        name="bge-base",
-        model_id="BAAI/bge-base-en-v1.5",
-        revision="a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
-        max_seq_length=512,
-        dimension=768,
-        query_prefix="Represent this sentence for searching relevant passages: ",
-    ),
-    "pubmedbert": EncoderConfig(
-        name="pubmedbert",
-        model_id="pritamdeka/S-PubMedBert-MS-MARCO",
-        revision="96786c7024f95c5aac7f2b9a18086c7b97b23036",
-        max_seq_length=350,
-        dimension=768,
-        normalize=False,
-    ),
-    "bge-small": EncoderConfig(
-        name="bge-small",
-        model_id="BAAI/bge-small-en-v1.5",
-        revision="5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
-        max_seq_length=512,
-        dimension=384,
-        query_prefix="Represent this sentence for searching relevant passages: ",
-    )
-})
+
+ENCODER_CONFIGS = MappingProxyType(
+    {
+        "e5-base": EncoderConfig(
+            name="e5-base",
+            model_id="intfloat/e5-base-v2",
+            revision="f52bf8ec8c7124536f0efb74aca902b2995e5bcd",
+            max_seq_length=512,
+            dimension=768,
+            query_prefix="query: ",
+            document_prefix="passage: ",
+        ),
+        "minilm": EncoderConfig(
+            name="minilm",
+            model_id="sentence-transformers/all-MiniLM-L6-v2",
+            revision="1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+            max_seq_length=256,
+            dimension=384,
+        ),
+        "bge-base": EncoderConfig(
+            name="bge-base",
+            model_id="BAAI/bge-base-en-v1.5",
+            revision="a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+            max_seq_length=512,
+            dimension=768,
+            query_prefix="Represent this sentence for searching relevant passages: ",
+        ),
+        "pubmedbert": EncoderConfig(
+            name="pubmedbert",
+            model_id="pritamdeka/S-PubMedBert-MS-MARCO",
+            revision="96786c7024f95c5aac7f2b9a18086c7b97b23036",
+            max_seq_length=350,
+            dimension=768,
+            normalize=False,
+        ),
+        "bge-small": EncoderConfig(
+            name="bge-small",
+            model_id="BAAI/bge-small-en-v1.5",
+            revision="5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+            max_seq_length=512,
+            dimension=384,
+            query_prefix="Represent this sentence for searching relevant passages: ",
+        ),
+    }
+)
 
 
-ABLATION_CONFIGS = MappingProxyType({
-    "bge-base-noprefix": replace(ENCODER_CONFIGS["bge-base"], name="bge-base-noprefix",
-                                 query_prefix=""),
-    "e5-base-noprefix": replace(ENCODER_CONFIGS["e5-base"], name="e5-base-noprefix",
-                                query_prefix="", document_prefix=""),
-    "e5-base-noqueryprefix": replace(ENCODER_CONFIGS["e5-base"], name="e5-base-noqueryprefix",
-                                     query_prefix=""),
-})
+ABLATION_CONFIGS = MappingProxyType(
+    {
+        "bge-base-noprefix": replace(
+            ENCODER_CONFIGS["bge-base"], name="bge-base-noprefix", query_prefix=""
+        ),
+        "e5-base-noprefix": replace(
+            ENCODER_CONFIGS["e5-base"], name="e5-base-noprefix", query_prefix="", document_prefix=""
+        ),
+        "e5-base-noqueryprefix": replace(
+            ENCODER_CONFIGS["e5-base"], name="e5-base-noqueryprefix", query_prefix=""
+        ),
+    }
+)
 assert not ENCODER_CONFIGS.keys() & ABLATION_CONFIGS.keys()
 ALL_CONFIGS = MappingProxyType({**ENCODER_CONFIGS, **ABLATION_CONFIGS})
 
@@ -125,8 +138,15 @@ def load_encoder(config: EncoderConfig, device: str | None = None) -> Encoder:
     return model
 
 
-def encode_texts(model: Encoder, texts: Sequence[str], *, prefix: str, normalize: bool,
-                 batch_size: int = 32, show_progress: bool = False) -> np.ndarray:
+def encode_texts(
+    model: Encoder,
+    texts: Sequence[str],
+    *,
+    prefix: str,
+    normalize: bool,
+    batch_size: int = 32,
+    show_progress: bool = False,
+) -> np.ndarray:
     # An explicit prompt (even "") stops sentence-transformers applying a model's default prompt.
     embeddings = model.encode(
         list(texts),
@@ -138,7 +158,5 @@ def encode_texts(model: Encoder, texts: Sequence[str], *, prefix: str, normalize
     )
     embeddings = np.ascontiguousarray(embeddings, dtype=np.float32)
     if embeddings.ndim != 2 or embeddings.shape[0] != len(texts):
-        raise ValueError(
-            f"Encoder returned shape {embeddings.shape} for {len(texts)} texts."
-        )
+        raise ValueError(f"Encoder returned shape {embeddings.shape} for {len(texts)} texts.")
     return embeddings

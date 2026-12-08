@@ -40,17 +40,13 @@ class CandidateList:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bm25-index", type=Path, default=Path("indexes/bm25"))
-    parser.add_argument(
-        "--dense-index-root", type=Path, default=Path("indexes/dense-cpu")
-    )
+    parser.add_argument("--dense-index-root", type=Path, default=Path("indexes/dense-cpu"))
     parser.add_argument("--output-dir", type=Path, default=Path("runs"))
     args = parser.parse_args()
 
     dataset = SciFactDataset()
     eligible = set(dataset.evaluation_query_ids("dev"))
-    queries = [
-        query for query in dataset.iter_queries("dev") if query.query_id in eligible
-    ]
+    queries = [query for query in dataset.iter_queries("dev") if query.query_id in eligible]
     if len(queries) != 188:
         raise ValueError(f"Expected 188 judged dev claims, found {len(queries)}.")
 
@@ -71,15 +67,11 @@ def main():
     searcher = autoclass("io.anserini.search.SimpleSearcher")
     with (
         closing(searcher(str(args.bm25_index))) as bm25,
-        DenseRetriever(
-            dense_index, dataset.abstracts, config=config, model=model
-        ) as dense,
+        DenseRetriever(dense_index, dataset.abstracts, config=config, model=model) as dense,
     ):
         bm25.set_bm25(BM25_SETTINGS["k1"], BM25_SETTINGS["b"])
         if bm25.get_total_num_docs() != len(dataset.abstracts):
-            raise ValueError(
-                "BM25 index and SciFact corpus have different document counts."
-            )
+            raise ValueError("BM25 index and SciFact corpus have different document counts.")
         if dense.manifest["device"] != "cpu":
             raise ValueError("Use a dedicated CPU dense index directory.")
         dense_lists = dense.batch_search([query.text for query in queries], top_k=DEPTH)

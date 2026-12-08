@@ -1,17 +1,23 @@
-from collections.abc import Mapping
 import math
+from collections.abc import Mapping
 from pathlib import Path
+
 from pyserini.search.lucene import LuceneSearcher
 
-from .base import Retriever
 from ..lucene_indexing import INDEX_MANIFEST
 from ..models import Abstract, SearchHit
+from .base import Retriever
 
 
 class QLDRetriever(Retriever):
-
-    def __init__(self, index_dir: Path, abstracts: Mapping[str, Abstract], *,
-                 mu: float = 1000.0, searcher_factory=None):
+    def __init__(
+        self,
+        index_dir: Path,
+        abstracts: Mapping[str, Abstract],
+        *,
+        mu: float = 1000.0,
+        searcher_factory=None,
+    ):
 
         if not math.isfinite(mu) or mu <= 0:
             raise ValueError("mu should be, mu > 0 and finite.")
@@ -19,7 +25,9 @@ class QLDRetriever(Retriever):
         index_dir = Path(index_dir)
 
         if not (index_dir / INDEX_MANIFEST).is_file() or not any(index_dir.glob("segments_*")):
-            raise FileNotFoundError(f"Completed Lucene index not found: {index_dir}. Run index-bm25 first.")
+            raise FileNotFoundError(
+                f"Completed Lucene index not found: {index_dir}. Run index-bm25 first."
+            )
 
         if searcher_factory is None:
             searcher_factory = LuceneSearcher
@@ -31,7 +39,9 @@ class QLDRetriever(Retriever):
         try:
             self._searcher.set_qld(mu=mu)
             if self.num_documents != len(abstracts):
-                raise ValueError("Index document count differs from the supplied abstract metadata.")
+                raise ValueError(
+                    "Index document count differs from the supplied abstract metadata."
+                )
         except Exception:
             self.close()
             raise

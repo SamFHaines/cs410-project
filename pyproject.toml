@@ -1,18 +1,27 @@
 [build-system]
-requires = ["setuptools>=77.0.3"]
+requires = ["setuptools~=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "scifact-search"
-version = "0.1.0"
+version = "1.0"
 description = "CS410 scientific claim evidence retrieval project"
-requires-python = ">=3.11"
-dependencies = ["numpy", "sentence-transformers>=6.1", "ir_measures==0.4.3"]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy==2.5.5",
+    "sentence-transformers==6.3.0",
+    "ir_measures==0.4.3",
+    "pyserini==2.4.0",
+    "torch==2.15.0",
+    "transformers==5.27.0",
+    "tokenizers==0.23.3",
+    "huggingface-hub==2.6.0",
+    "safetensors==0.8.0",
+]
 
 [project.optional-dependencies]
-dev = ["pytest", "httpx"]
-bm25 = ["pyserini==2.4.0"]
-ui = ["fastapi", "uvicorn", "openai", "python-dotenv"]
+dev = ["pytest~=9.2.0", "httpx~=0.29.0"]
+ui = ["fastapi~=0.165.2", "uvicorn~=0.56.0", "openai~=3.66.0", "python-dotenv~=1.2.4"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
