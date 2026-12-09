@@ -6,11 +6,15 @@
 
 ## Project description
 
+When you read a scientific claim, you may want to find the study behind it or see whether another study reports a conflicting result. A keyword search can miss a relevant paper when its authors use different terms to describe the same finding. For our CS 410 project, we built a search tool that takes the claim itself as a query and returns a ranked list of abstracts to read.
+
+We search the 5,183 scientific abstracts in the [SciFact benchmark](https://github.com/allenai/scifact). For individual claims, SciFact identifies the abstracts that experts marked as supporting or contradicting the claim. Those judgments let us measure how far down a list a reader would have to look to find the evidence. We compare keyword search with models that match claims and abstracts by meaning, then test whether combining the two moves relevant papers closer to the top.
+
 SciFact claim 1088 says, "Silencing of Bcl2 is important for the maintenance and progression of tumors." The annotated paper (document `37549932`) describes the loss of leukemic cells after researchers eliminated BCL-2. SciFact labels the abstract as contradicting the claim. Tuned BM25 ranked it 74th, while the BGE-base dense retriever ranked it first.
 
-BM25 and query likelihood with Dirichlet smoothing (QLD) score lexical matches. Dense retrievers use pretrained models to score the similarity between a claim and an abstract. Hybrid retrieval combines lexical and dense results using reciprocal rank fusion (RRF) or convex combination (CC). The claims, abstracts, and expert relevance judgments used to evaluate the rankings come from the [SciFact benchmark](https://github.com/allenai/scifact).
+BM25 and query likelihood with Dirichlet smoothing (QLD) score lexical matches. Dense retrievers use pretrained models to score the similarity between a claim and an abstract. Hybrid retrieval combines lexical and dense results using reciprocal rank fusion (RRF) or convex combination (CC).
 
-Use the command-line tools to reproduce the evaluation and compare metrics including nDCG@10, MAP@10, and Recall@10. Per-claim results show where each method finds relevant abstracts and where it misses them. In the web demo, you can enter your own claim and inspect the abstracts each method returns.
+To try claim 1088 yourself, follow [Getting started](#getting-started) through the first search. You can enter your own claim in the [web demo](#web-ui-and-fact-checking) or [reproduce the five-method comparison](#reproduce-the-five-method-comparison) from the command line. The evaluation reports nDCG@10, MAP@10, and Recall@10 across claims, along with scores for individual claims.
 
 ## Development results
 
@@ -23,7 +27,9 @@ We evaluated four runs on the 188 SciFact development claims with at least one a
 | BM25 + BGE-base, reciprocal rank fusion (RRF) | 0.8788 |
 | BM25 + BGE-base, weighted score fusion (CC) | **0.8954** |
 
-Combining the scores worked best on this split, with 75% of the weight on BGE-base and 25% on BM25 after min-max normalization. Combining the ranks gave nearly the same result as BGE-base alone. [Reproduce the four runs](#evaluate-hybrid-retrieval).
+Combining the scores worked best on this split, with 75% of the weight on BGE-base and 25% on BM25 after min-max normalization. Combining the ranks gave nearly the same result as BGE-base alone. [Reproduce the comparison, including QLD](#reproduce-the-five-method-comparison).
+
+The [full retrieval report](docs/retrieval-report.md) explains how the retrievers are implemented, includes the QLD comparison, and shows where the methods differ on individual claims.
 
 ## Getting started
 
@@ -76,7 +82,9 @@ In Performance Overview, select a topic to compare all four methods on one SciFa
 
 ### Optional fact checking
 
-Set `OPENAI_API_KEY` in your environment or in the repository root's `.env` file to enable **Fact-check**. Git ignores this file. Without a key, the button is disabled and the page explains why.
+In the repository root, copy `.env.example` to `.env` and enter your key after `OPENAI_API_KEY=`. If you already have a `.env` file, edit that file instead.
+
+Git ignores `.env`. You can also set `OPENAI_API_KEY` in your shell. Without a key, search and evaluation still work, and the **Fact-check** button stays disabled.
 
 Fact-check retrieves the top 3 abstracts with the selected method. For each abstract, an OpenAI model assesses whether it supports the claim, contradicts it, or gives too little information to decide. The page shows the model's explanation and highlights the evidence sentences.
 
@@ -98,6 +106,18 @@ python3 -m scifact_search.cli evaluate --split dev --runs runs/bm25-dev.trec
 ```
 
 These commands use the default BM25 settings (`k1=0.9`, `b=0.4`) and write the metrics to `results/`. This run scores 0.8332 nDCG@10 on the 188 judged claims. The tuned BM25 run (`k1=1.5`, `b=0.5`) scores 0.8426 on the same claims. [Reproduce the tuned BM25 and QLD runs](docs/progress-report-traditional.md#reproducing-these-numbers).
+
+## Query likelihood with Dirichlet smoothing (QLD)
+
+QLD scores how likely an abstract's language model is to generate the words in a claim. It combines word frequencies from the abstract with frequencies from the whole corpus. A larger `mu` gives the corpus more weight. QLD uses the same Lucene index as BM25.
+
+Try a search with the setting used in the report:
+
+```bash
+python3 -m scifact_search.cli search-qld --mu 750 --top-k 3 --query "vitamin D"
+```
+
+The CLI and web demo default to `mu=1000`. We selected `mu=750` on the training split. It scored 0.8189 nDCG@10 on the 188 judged development claims. [Reproduce the BM25 and QLD comparison](docs/progress-report-traditional.md#reproducing-these-numbers).
 
 ## Dense retrieval
 
@@ -134,23 +154,31 @@ python3 -m scifact_search.cli evaluate --split dev \
 
 The evaluation prints a metrics table and saves `metrics_dev.csv` and `per_claim_dev.csv` in `results/dense-comparison/`. This command compares default BM25 (0.8332 nDCG@10) with BGE-base (0.8781) on the 188 judged development claims.
 
-## Evaluate hybrid retrieval
+## Reproduce the five-method comparison
 
-This comparison uses the BM25 and CPU BGE-base indexes and `runs/dense-bge-base-dev.trec` from the preceding steps. The exporter runs RRF with `k=10` and CC with 75% weight on BGE-base. Both use tuned BM25 (`k1=1.5`, `b=0.5`). The BM25 command below uses the same settings for the lexical baseline.
+From the repository root in the active Conda environment, run these commands to reproduce Table 1 in the [full retrieval report](docs/retrieval-report.md#aggregate-retrieval-performance). They prepare the bundled data, build or reuse the indexes, and score all five methods on the same 188 judged development claims. The first dense build downloads BGE-base if needed. Embedding the abstracts took about 32 minutes on the test Mac.
 
 ```bash
+python3 -m scifact_search.cli prepare
+python3 -m scifact_search.cli index-bm25 --reuse-existing
+
+python3 -m scifact_search.cli run-bm25 --split dev --k1 1.5 --b 0.5 --output runs/bm25-tuned-dev.trec
+python3 -m scifact_search.cli run-qld --split dev --mu 750 --output runs/qld-mu-750-dev.trec
+python3 -m scifact_search.cli run-dense --split dev --model bge-base --device cpu
 python3 scripts/export_hybrid_dev.py --dense-index-root indexes/dense
 
-python3 -m scifact_search.cli run-bm25 --split dev --k1 1.5 --b 0.5 \
-  --output runs/bm25-tuned-dev.trec
-
-python3 -m scifact_search.cli evaluate --split dev \
-  --runs runs/bm25-tuned-dev.trec runs/dense-bge-base-dev.trec \
-         runs/hybrid-rrf-dev.trec runs/hybrid-cc-dev.trec \
-  --output-dir results/hybrid-comparison
+python3 -m scifact_search.cli evaluate --split dev --runs runs/qld-mu-750-dev.trec runs/bm25-tuned-dev.trec runs/dense-bge-base-dev.trec runs/hybrid-rrf-dev.trec runs/hybrid-cc-dev.trec --output-dir results/report-comparison
 ```
 
-The evaluation compares the four runs across 188 judged development claims and saves the results in `results/hybrid-comparison/`.
+Both hybrids use tuned BM25 and BGE-base. RRF uses `k=10`. CC gives 75% of the weight to the dense score. The evaluator writes the five-method summary to `results/report-comparison/metrics_dev.csv` and the individual claim scores to `results/report-comparison/per_claim_dev.csv`. Rerunning the commands refreshes those files.
+
+## Evaluate hybrid retrieval
+
+Use four of the [runs generated above](#reproduce-the-five-method-comparison) to prepare the hybrid analysis notebook's input. This comparison includes tuned BM25, BGE-base, RRF, and CC.
+
+```bash
+python3 -m scifact_search.cli evaluate --split dev --runs runs/bm25-tuned-dev.trec runs/dense-bge-base-dev.trec runs/hybrid-rrf-dev.trec runs/hybrid-cc-dev.trec --output-dir results/hybrid-comparison
+```
 
 ### Analyze the hybrid results
 
