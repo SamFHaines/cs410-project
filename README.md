@@ -70,11 +70,16 @@ The command prints three ranked papers as JSON, each with a title, abstract, doc
 
 ## Web UI and fact checking
 
-FastAPI serves the frontend, so you can use the UI without a separate frontend development server or a Node.js installation. BM25 and QLD use the Lucene index from setup. To use **Dense Vector** or **Hybrid Search (RRF)**, also [build the BGE-base index on CPU](#build-the-index-and-search) before starting the server.
+FastAPI serves the frontend, so you can use the UI without a separate frontend development server or a Node.js installation. From the repository root with the [Conda environment active](#install-dependencies), run the commands below in order. BM25 and QLD share the Lucene index. **Dense Vector** uses the BGE-base index, and **Hybrid Search (RRF)** uses both.
 
 ```bash
+python3 -m scifact_search.cli prepare
+python3 -m scifact_search.cli index-bm25 --reuse-existing
+python3 -m scifact_search.cli index-dense --model bge-base --device cpu
 python3 -m uvicorn scifact_search.api:app --app-dir src
 ```
+
+The first [dense index build](#build-the-index-and-search) took about 32 minutes on the test Mac after the model loaded. For later launches, run just the final command.
 
 Open http://127.0.0.1:8000, choose a method, enter a claim, and click **Search** to rank the abstracts. Hybrid Search (RRF) combines the BM25 and BGE-base rankings with `k=60`. The [batch evaluation](#evaluate-hybrid-retrieval) uses `k=10` for RRF and also runs weighted score fusion (CC).
 
