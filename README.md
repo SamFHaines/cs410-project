@@ -30,7 +30,9 @@ We evaluated five runs on the 188 SciFact development claims with at least one a
 
 Combining the scores worked best on this split, with 75% of the weight on BGE-base and 25% on BM25 after min-max normalization. Combining the ranks gave nearly the same result as BGE-base alone. [Reproduce the comparison, including QLD](#reproduce-the-five-method-comparison).
 
-The [full retrieval report](docs/retrieval-report.md) explains how the retrievers are implemented, includes the QLD comparison, and shows where the methods differ on individual claims.
+## Implementation information
+
+Please see the [full retrieval report](docs/retrieval-report.md) for information on how the retrievers are implemented, as well as further analysis.
 
 ## Getting started
 
