@@ -18,10 +18,11 @@ To try claim 1088 yourself, follow [Getting started](#getting-started) through t
 
 ## Development results
 
-We evaluated four runs on the 188 SciFact development claims with at least one annotated evidence abstract. Both supporting and contradicting abstracts counted as relevant. The nDCG@10 metric gives more credit when relevant abstracts rank near the top of the first ten results.
+We evaluated five runs on the 188 SciFact development claims with at least one annotated evidence abstract. Both supporting and contradicting abstracts counted as relevant. The nDCG@10 metric gives more credit when relevant abstracts rank near the top of the first ten results.
 
 | Retrieval method | Mean nDCG@10 |
 | --- | ---: |
+| Tuned QLD (mu=750) | 0.8189 |
 | Tuned BM25 | 0.8426 |
 | BGE-base | 0.8781 |
 | BM25 + BGE-base, reciprocal rank fusion (RRF) | 0.8788 |
@@ -122,6 +123,12 @@ Try a search with the setting used in the report:
 python3 -m scifact_search.cli search-qld --mu 750 --top-k 3 --query "vitamin D"
 ```
 
+Generate the tuned QLD rankings used in the development comparisons.
+
+```bash
+python3 -m scifact_search.cli run-qld --split dev --mu 750 --output runs/qld-mu-750-dev.trec
+```
+
 The CLI and web demo default to `mu=1000`. We selected `mu=750` on the training split. It scored 0.8189 nDCG@10 on the 188 judged development claims. [Reproduce the BM25 and QLD comparison](docs/progress-report-traditional.md#reproducing-these-numbers).
 
 ## Dense retrieval
@@ -179,10 +186,10 @@ Both hybrids use tuned BM25 and BGE-base. RRF uses `k=10`. CC gives 75% of the w
 
 ## Evaluate hybrid retrieval
 
-Use four of the [runs generated above](#reproduce-the-five-method-comparison) to prepare the hybrid analysis notebook's input. This comparison includes tuned BM25, BGE-base, RRF, and CC.
+With all five [development runs](#reproduce-the-five-method-comparison) in `runs/`, score them together for the notebook's overall and subgroup tables. If you still need `runs/qld-mu-750-dev.trec`, follow the [QLD instructions](#query-likelihood-with-dirichlet-smoothing-qld).
 
 ```bash
-python3 -m scifact_search.cli evaluate --split dev --runs runs/bm25-tuned-dev.trec runs/dense-bge-base-dev.trec runs/hybrid-rrf-dev.trec runs/hybrid-cc-dev.trec --output-dir results/hybrid-comparison
+python3 -m scifact_search.cli evaluate --split dev --runs runs/qld-mu-750-dev.trec runs/bm25-tuned-dev.trec runs/dense-bge-base-dev.trec runs/hybrid-rrf-dev.trec runs/hybrid-cc-dev.trec --output-dir results/hybrid-comparison
 ```
 
 ### Analyze the hybrid results
