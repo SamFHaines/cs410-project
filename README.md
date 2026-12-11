@@ -4,6 +4,10 @@
 
 #information-retrieval, #scientific-literature, #semantic-search, #evidence-retrieval, #hybrid-retrieval, #project, #proposal
 
+## Tutorial Video
+
+The tutorial video is stored on Illinois Media Space: https://mediaspace.illinois.edu/media/t/1_71yeb9on
+
 ## Project description
 
 When you read a scientific claim, you may want to find the study behind it or see whether another study reports a conflicting result. A keyword search can miss a relevant paper when its authors use different terms to describe the same finding. For our CS 410 project, we built a search tool that takes the claim itself as a query and returns a ranked list of abstracts to read.
