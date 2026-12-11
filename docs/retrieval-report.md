@@ -33,14 +33,14 @@ Two traditional lexical retrieval methods were evaluated: BM25 and Query Likelih
 Its scoring function is:
 
 $$
-\operatorname{BM25}(D,Q)=
+\mathrm{BM25}(D,Q) =
 \sum_{t\in Q}
-\operatorname{IDF}(t)
+\mathrm{IDF}(t)
 \frac{f(t,D)(k_1+1)}
-{f(t,D)+k_1\left(1-b+b\frac{|D|}{\operatorname{avgdl}}\right)}
+{f(t,D)+k_1\left(1-b+b\frac{|D|}{\mathrm{avgdl}}\right)}
 $$
 
-where $f(t,D)$ is the frequency of term $t$ in document $D$, $|D|$ is the document length, $\operatorname{avgdl}$ is the average document length, and $k_1$ and $b$ control term-frequency saturation and document-length normalization, respectively.
+where $f(t,D)$ is the frequency of term $t$ in document $D$, $|D|$ is the document length, $\mathrm{avgdl}$ is the average document length, and $k_1$ and $b$ control term-frequency saturation and document-length normalization, respectively.
 
 BM25 was implemented using Pyserini and Lucene, with $k_1=1.5$ and $b=0.5$ selected as parameters.
 
@@ -49,7 +49,7 @@ BM25 was implemented using Pyserini and Lucene, with $k_1=1.5$ and $b=0.5$ selec
 The query likelihood score is:
 
 $$
-\operatorname{QLD}(Q,D)=
+\mathrm{QLD}(Q,D) =
 \sum_{t\in Q}
 \log\left(
 \frac{f(t,D)+\mu P(t\mid C)}
@@ -66,9 +66,9 @@ QLD was implemented using the same Pyserini/Lucene index as BM25. The smoothing 
 For dense retrieval, we evaluated five pretrained sentence-embedding models: MiniLM, BGE-small, BGE-base, E5-base, and PubMedBERT. We ranked abstracts by the dot product of the claim and abstract embeddings. PubMedBERT uses unnormalized embeddings. For MiniLM, BGE-small, BGE-base, and E5-base, the embeddings are normalized and the dot product equals cosine similarity.
 
 $$
-\operatorname{sim}(q,d)=
+\mathrm{sim}(q,d) =
 \frac{\mathbf{q}\cdot\mathbf{d}}
-{|\mathbf{q}||\mathbf{d}|}
+{\|\mathbf{q}\|\|\mathbf{d}\|}
 $$
 
 Abstract embeddings were generated once and stored in a reusable dense index, enabling efficient CPU-based experimentation. BGE-base achieved the strongest training performance and was selected for development evaluation and subsequent hybrid experiments.
@@ -80,9 +80,9 @@ Hybrid retrieval combines BM25 and BGE-base to exploit complementary lexical and
 **Reciprocal Rank Fusion (RRF)** combines document rankings without requiring retrieval scores to share a common scale:
 
 $$
-\operatorname{RRF}(d)=
+\mathrm{RRF}(d) =
 \sum_{r\in R}
-\frac{1}{k+\operatorname{rank}_r(d)}
+\frac{1}{k+\mathrm{rank}_r(d)}
 $$
 
 where $R$ represents the retrieval systems and $k$ is a ranking constant. The configuration selected uses $k=10$.
@@ -90,10 +90,7 @@ where $R$ represents the retrieval systems and $k$ is a ranking constant. The co
 **Convex Combination (CC)** combines normalized retrieval scores using a weighted sum:
 
 $$
-S_{\operatorname{CC}}(d)=
-0.25S_{\operatorname{BM25}}(d)
-+
-0.75S_{\operatorname{BGE}}(d)
+S_{\mathrm{CC}}(d) = 0.25\,S_{\mathrm{BM25}}(d) + 0.75\,S_{\mathrm{BGE}}(d)
 $$
 
 where both retrieval scores are min-max normalized. The configuration selected assigns 25% weight to BM25 and 75% to BGE-base.
